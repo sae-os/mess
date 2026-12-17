@@ -3,3 +3,12 @@
  (libraries mess_core)
  (deps
   (source_tree fixtures)))
+
+(rule
+ (alias runtest)
+ (deps
+  test_cli.sh
+  (source_tree fixtures)
+  ../examples/manifest.sexp)
+ (action
+  (run bash test_cli.sh %{exe:../bin/main.exe})))
