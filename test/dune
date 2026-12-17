@@ -6,7 +6,8 @@
   test_validate
   test_system
   test_git
-  test_config)
+  test_config
+  test_ownership)
  (libraries mess_core)
  (deps
   (source_tree fixtures)))

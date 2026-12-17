@@ -86,7 +86,9 @@ let decode tree =
     | _ -> reject 100 tree.span "expected workspace with format and name"
   with Decode d -> Error d
 
-let parse source =
+let located source =
   match Result.bind (Parser.parse source) decode with
   | Error d -> Error [ d ]
-  | Ok doc -> Validate.workspace doc
+  | Ok doc -> Result.map (fun ws -> (ws, doc)) (Validate.workspace doc)
+
+let parse source = Result.map fst (located source)
