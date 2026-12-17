@@ -194,6 +194,8 @@ let run opts =
     | Some root -> root
   in
   Operation_lock.with_writer root (fun () ->
+      if Fs.kind (Filename.concat root ".mess/pending.sexp") <> None then
+        Fs.fail 751 "interrupted checkout; run mess sync before updating";
       let ms, ls, ws, doc, old =
         inputs (Filename.concat root Config.manifest)
       in
