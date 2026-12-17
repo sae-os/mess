@@ -32,7 +32,8 @@ let invoke ?limit ?(protocol = "") root args =
   let env =
     Array.of_list
       (("GIT_ALLOW_PROTOCOL=" ^ protocol)
-      :: "GIT_OPTIONAL_LOCKS=0" :: "GIT_NO_LAZY_FETCH=1" :: env)
+      :: "GIT_NO_REPLACE_OBJECTS=1" :: "GIT_OPTIONAL_LOCKS=0"
+      :: "GIT_NO_LAZY_FETCH=1" :: env)
   in
   Process.run ?limit ~env "git"
     ([
@@ -187,3 +188,30 @@ let fetch_commit dir src ~reference ~expected =
   match Oid.parse commit with
   | Some oid -> oid
   | None -> Fs.fail 623 "unsupported object format"
+
+let local root args = checked "inspection" (invoke root args)
+
+let config_values dir pattern =
+  let r = invoke dir [ "config"; "--null"; "--get-regexp"; pattern ] in
+  if r.status = Unix.WEXITED 1 then []
+  else
+    String.split_on_char '\000' (checked "configuration lookup" r)
+    |> List.filter (( <> ) "")
+
+let has_commit dir oid =
+  let r = invoke dir [ "cat-file"; "-t"; Oid.to_string oid ] in
+  r.status = Unix.WEXITED 0 && line r.stdout = "commit"
+
+(* No external filter processes during either inspection or checkout. *)
+let working dir args =
+  let overrides =
+    config_values dir "^filter\\..*\\.(process|clean|smudge|required)$"
+    |> List.concat_map (fun item ->
+        let key = List.hd (String.split_on_char '\n' item) in
+        [
+          "-c";
+          (key
+          ^ if String.ends_with ~suffix:".required" key then "=false" else "=");
+        ])
+  in
+  local dir (overrides @ args)

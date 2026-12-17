@@ -1,5 +1,6 @@
 (executables
  (names
+  test_inventory
   test_state
   test_json
   test_update
@@ -162,3 +163,8 @@
  (alias test-unit)
  (action
   (run %{exe:test_state.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_inventory.exe})))
