@@ -8,7 +8,7 @@
       eachSystem = f: nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
         system: f nixpkgs.legacyPackages.${system}
       );
-      tools = pkgs: with pkgs; [ ocaml dune_3 gnumake git ocamlformat reuse ];
+      tools = pkgs: with pkgs; [ ocaml dune_3 gnumake git python3 ocamlformat reuse ];
     in
     {
       packages = eachSystem (pkgs: {
@@ -17,7 +17,7 @@
           version = "0.2.0";
           src = ./.;
           doCheck = true;
-          nativeCheckInputs = [ pkgs.git ];
+          nativeCheckInputs = [ pkgs.git pkgs.python3 ];
           nativeBuildInputs = [ pkgs.makeWrapper ];
           postFixup = ''
             wrapProgram "$out/bin/mess" --suffix PATH : ${pkgs.git}/bin
