@@ -6,7 +6,7 @@ MESS describes a workspace of independent Git repositories. Git handles
 branches, commits, forks and pushes. MESS initializes a distribution
 checkout and discovers its manifest from any subdirectory. Projects are
 listed and validated offline. Maintainers can resolve revisions into a tracked
-lockfile. Project checkout synchronization and status are still deferred.
+lockfile. Use `mess sync` to check out the pinned commits.
 
 ## Initialize a workspace
 
@@ -21,6 +21,19 @@ Replace the illustrative URL with a distribution containing a root
 `manifest.sexp`. Use `mess init` without arguments inside an existing
 clone. Only the distribution is cloned. See the [workspace guide](docs/workspace.md)
 for destination rules, ownership checks and local paths.
+
+## Check out projects
+
+With a distribution that ships a matching `manifest.lock`, run
+
+```sh
+mess sync --dry-run
+mess sync
+```
+
+Use `mess sync kernel libc` for selected projects and their ancestors.
+Start a Git branch before editing a detached checkout. See the
+[sync guide](docs/sync.md) for local changes, offline use and recovery.
 
 ## Select source revisions
 

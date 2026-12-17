@@ -94,7 +94,7 @@ explicitly re-including private metadata in its own ignore rules.
 Discovery requires no Git executable. A broken or symlinked metadata
 directory stops discovery. Plain validation checks declarations only.
 Add [`--locked`](lockfiles.md) to compare them with `manifest.lock`.
-Ownership checks run during initialization.
+Initialization checks distribution ownership. [Sync](sync.md) checks project destinations again before checkout.
 
 ```scheme
 (config
