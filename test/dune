@@ -1,5 +1,13 @@
 (executables
  (names
+  test_sync
+  test_pending
+  test_scheduler
+  test_nested
+  test_checkout
+  test_planner
+  test_inventory
+  test_state
   test_json
   test_update
   test_operation_lock
@@ -156,3 +164,51 @@
    --locked
    --manifest
    ../examples/manifest.sexp)))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_state.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_inventory.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_planner.exe})))
+
+(rule
+ (alias test-integration)
+ (deps test_resolver.sh)
+ (action
+  (run bash test_resolver.sh %{exe:test_checkout.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_nested.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_scheduler.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_pending.exe})))
+
+(rule
+ (alias test-integration)
+ (deps test_resolver.sh)
+ (action
+  (run bash test_resolver.sh %{exe:test_sync.exe})))
+
+(rule
+ (alias test-integration)
+ (deps test_sync_cli.py)
+ (action
+  (run python3 test_sync_cli.py %{exe:../bin/main.exe})))

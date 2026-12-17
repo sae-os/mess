@@ -32,7 +32,8 @@ let invoke ?limit ?(protocol = "") root args =
   let env =
     Array.of_list
       (("GIT_ALLOW_PROTOCOL=" ^ protocol)
-      :: "GIT_OPTIONAL_LOCKS=0" :: "GIT_NO_LAZY_FETCH=1" :: env)
+      :: "GIT_NO_REPLACE_OBJECTS=1" :: "GIT_OPTIONAL_LOCKS=0"
+      :: "GIT_NO_LAZY_FETCH=1" :: env)
   in
   Process.run ?limit ~env "git"
     ([
@@ -187,3 +188,89 @@ let fetch_commit dir src ~reference ~expected =
   match Oid.parse commit with
   | Some oid -> oid
   | None -> Fs.fail 623 "unsupported object format"
+
+let local root args = checked "inspection" (invoke root args)
+
+let config_values dir pattern =
+  let r = invoke dir [ "config"; "--null"; "--get-regexp"; pattern ] in
+  if r.status = Unix.WEXITED 1 then []
+  else
+    String.split_on_char '\000' (checked "configuration lookup" r)
+    |> List.filter (( <> ) "")
+
+let has_commit dir oid =
+  let r = invoke dir [ "cat-file"; "-t"; Oid.to_string oid ] in
+  r.status = Unix.WEXITED 0 && line r.stdout = "commit"
+
+(* No external filter processes during either inspection or checkout. *)
+let working dir args =
+  let overrides =
+    config_values dir "^filter\\..*\\.(process|clean|smudge|required)$"
+    |> List.concat_map (fun item ->
+        let key = List.hd (String.split_on_char '\n' item) in
+        [
+          "-c";
+          (key
+          ^ if String.ends_with ~suffix:".required" key then "=false" else "=");
+        ])
+  in
+  local dir (overrides @ args)
+
+let clone_full src destination =
+  ignore
+    (remote_command "." src "clone"
+       [
+         "--quiet";
+         "--no-local";
+         "--no-checkout";
+         "--no-recurse-submodules";
+         "--reject-shallow";
+         "--";
+         src.url;
+         destination;
+       ])
+
+let ensure_commit ~offline dir src oid =
+  if not (has_commit dir oid) then (
+    if offline then Fs.fail 730 ("unavailable offline: " ^ Oid.to_string oid);
+    ignore
+      (remote_command dir src "fetch"
+         [
+           "--quiet";
+           "--no-tags";
+           "--no-recurse-submodules";
+           "--no-write-fetch-head";
+           "--no-auto-maintenance";
+           "--refmap=";
+           "--";
+           src.url;
+           Oid.to_string oid;
+         ]);
+    if not (has_commit dir oid) then
+      Fs.fail 731 "locked object is unavailable or not a commit")
+
+let tree dir oid =
+  let entries = local dir [ "ls-tree"; "-rz"; Oid.to_string oid ] in
+  String.split_on_char '\000' entries
+  |> List.filter_map (function
+    | "" -> None
+    | entry ->
+        if String.starts_with ~prefix:"160000 " entry then
+          Fs.fail 714 "gitlinks are unsupported";
+        let i = String.index entry '\t' + 1 in
+        Some (String.sub entry i (String.length entry - i)))
+
+let detach dir oid =
+  ignore
+    (working dir
+       [
+         "checkout";
+         "--quiet";
+         "--detach";
+         "--no-overwrite-ignore";
+         Oid.to_string oid ^ "^{commit}";
+         "--";
+       ]);
+  match inspect dir with
+  | head, None when head = Oid.to_string oid -> ()
+  | _ -> Fs.fail 732 "checkout did not reach the locked revision"

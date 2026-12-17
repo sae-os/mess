@@ -154,7 +154,7 @@ let inputs file =
   in
   (ms, ls, ws, doc, old)
 
-let verify file =
+let locked file =
   let ms, ls, ws, doc, old = inputs file in
   let lock =
     match old with None -> Fs.fail 610 "missing manifest.lock" | Some l -> l
@@ -185,7 +185,7 @@ let verify file =
      raise (Invalid problems));
   Fs.verify ms;
   Fs.verify ls;
-  ws
+  (ms, ls, ws, lock.lock)
 
 let run opts =
   let root =
@@ -194,6 +194,8 @@ let run opts =
     | Some root -> root
   in
   Operation_lock.with_writer root (fun () ->
+      if Fs.kind (Filename.concat root ".mess/pending.sexp") <> None then
+        Fs.fail 751 "interrupted checkout; run mess sync before updating";
       let ms, ls, ws, doc, old =
         inputs (Filename.concat root Config.manifest)
       in
@@ -213,3 +215,7 @@ let run opts =
         Fs.verify ms;
         Fs.verify ls);
       { name = ws.name; changes; changed; written })
+
+let verify file =
+  let _, _, ws, _ = locked file in
+  ws

@@ -59,7 +59,8 @@ let run command file =
           2)
 
 let usage =
-  "Usage: mess list [--manifest FILE]\n\
+  "Usage: mess sync [--dry-run] [--offline] [--jobs N] [--json] [PROJECT ...]\n\
+  \       mess list [--manifest FILE]\n\
   \       mess validate [--manifest FILE] [--locked [--json]]\n\
   \       mess update [--dry-run] [--json] [--accept-moved-tag ID=OID] \
    [PROJECT ...]\n\
@@ -93,6 +94,7 @@ let init args =
   0
 
 let main = function
+  | "sync" :: args -> Sync_cli.run args
   | "update" :: args -> Locked.run "update" args
   | "validate" :: args when List.mem "--locked" args || List.mem "--json" args
     ->

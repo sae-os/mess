@@ -35,3 +35,6 @@ val plan :
   Lockfile.t * change list
 
 val run : options -> report
+
+val locked :
+  string -> Fs.snapshot * Fs.snapshot * Project.workspace * Lockfile.t
