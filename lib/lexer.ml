@@ -5,7 +5,7 @@ let max_bytes = 4 * 1024 * 1024
 
 exception Invalid of Diagnostic.t
 
-let scan source =
+let scan_with_limits ~bytes ~tokens source =
   let n = String.length source and pos = ref Span.origin in
   let i () = !pos.offset in
   let fail code start msg =
@@ -56,7 +56,7 @@ let scan source =
           loop count acc
       | c ->
           let start = !pos in
-          if count >= 250000 then fail 6 start "token limit exceeded";
+          if count >= tokens then fail 6 start "token limit exceeded";
           let kind =
             match c with
             | '(' ->
@@ -75,6 +75,8 @@ let scan source =
           loop (count + 1) ({ kind; span = Span.between start !pos } :: acc)
   in
   try
-    if n > max_bytes then fail 7 !pos "manifest exceeds 4 MiB";
+    if n > bytes then fail 7 !pos "input exceeds size limit";
     loop 0 []
   with Invalid d -> Error d
+
+let scan = scan_with_limits ~bytes:max_bytes ~tokens:250000

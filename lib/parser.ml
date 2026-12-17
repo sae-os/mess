@@ -1,4 +1,4 @@
-let parse source =
+let parse_with_limits ~bytes ~tokens source =
   let open Lexer in
   let fail code span msg = Error (Diagnostic.make code span msg) in
   let rec read depth stack root = function
@@ -30,4 +30,7 @@ let parse source =
         | Atom a, _ -> add (Atom a) span stack depth
         | Quoted a, _ -> add (Quoted a) span stack depth)
   in
-  Result.bind (scan source) (fun (tokens, _) -> read 0 [] None tokens)
+  Result.bind (scan_with_limits ~bytes ~tokens source) (fun (tokens, _) ->
+      read 0 [] None tokens)
+
+let parse = parse_with_limits ~bytes:Lexer.max_bytes ~tokens:250000

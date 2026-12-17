@@ -1,5 +1,6 @@
 (executables
  (names
+  test_lockfile
   test_oid
   test_core
   test_parser
@@ -102,3 +103,8 @@
  (alias test-unit)
  (action
   (run %{exe:test_oid.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_lockfile.exe})))
