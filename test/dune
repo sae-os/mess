@@ -1,5 +1,6 @@
 (executables
  (names
+  test_nested
   test_checkout
   test_planner
   test_inventory
@@ -181,3 +182,8 @@
  (deps test_resolver.sh)
  (action
   (run bash test_resolver.sh %{exe:test_checkout.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_nested.exe})))
