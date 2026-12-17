@@ -1,5 +1,12 @@
 (executables
  (names
+  test_json
+  test_update
+  test_operation_lock
+  test_resolver
+  test_consistency
+  test_lockfile
+  test_oid
   test_core
   test_parser
   test_decode
@@ -96,3 +103,56 @@
   (source_tree fixtures))
  (action
   (run bash test_workspace.sh %{exe:../bin/main.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_oid.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_lockfile.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_consistency.exe})))
+
+(rule
+ (alias test-integration)
+ (deps test_resolver.sh)
+ (action
+  (run bash test_resolver.sh %{exe:test_resolver.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_operation_lock.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_update.exe})))
+
+(rule
+ (alias test-integration)
+ (deps test_update_cli.py)
+ (action
+  (run python3 test_update_cli.py %{exe:../bin/main.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_json.exe})))
+
+(rule
+ (alias test-integration)
+ (deps ../examples/manifest.sexp ../examples/manifest.lock)
+ (action
+  (run
+   %{exe:../bin/main.exe}
+   validate
+   --locked
+   --manifest
+   ../examples/manifest.sexp)))

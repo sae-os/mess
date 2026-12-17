@@ -1,0 +1,24 @@
+(lock
+  (format 1)
+  (workspace "SaeOS")
+  (object-format "sha1")
+
+  (pin "libsaeos"
+    (parent "system")
+    (path "src/userspace/libsaeos")
+    (remote "https://example.org/saeos/libsaeos.git")
+    (branch "main")
+    (oid "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
+
+  (pin "ratconf"
+    (parent "system")
+    (path "src/tools/ratconf")
+    (remote "https://example.org/saeos/ratconf.git")
+    (tag "v0.1.0")
+    (oid "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"))
+
+  (pin "system"
+    (path "src")
+    (remote "https://example.org/saeos/system.git")
+    (branch "main")
+    (oid "cccccccccccccccccccccccccccccccccccccccc")))

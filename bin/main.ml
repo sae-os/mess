@@ -59,7 +59,10 @@ let run command file =
           2)
 
 let usage =
-  "Usage: mess (list|validate) [--manifest FILE]\n\
+  "Usage: mess list [--manifest FILE]\n\
+  \       mess validate [--manifest FILE] [--locked [--json]]\n\
+  \       mess update [--dry-run] [--json] [--accept-moved-tag ID=OID] \
+   [PROJECT ...]\n\
   \       mess init [--ref REF] [REPOSITORY [DIR]]\n\
   \       mess --help | --version"
 
@@ -90,6 +93,10 @@ let init args =
   0
 
 let main = function
+  | "update" :: args -> Locked.run "update" args
+  | "validate" :: args when List.mem "--locked" args || List.mem "--json" args
+    ->
+      Locked.run "validate" args
   | [] | [ "--help" ] | [ "init"; "--help" ] ->
       print_endline usage;
       0
@@ -97,7 +104,10 @@ let main = function
       print_endline "mess 0.2.0";
       0
   | "init" :: args -> init args
-  | [ (("list" | "validate") as cmd); "--help" ] ->
+  | [ "validate"; "--help" ] ->
+      print_endline usage;
+      0
+  | [ ("list" as cmd); "--help" ] ->
       Printf.printf "Usage: mess %s [--manifest FILE]\n" cmd;
       0
   | [ (("list" | "validate") as cmd) ] ->
