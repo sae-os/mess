@@ -1,0 +1,160 @@
+let ( / ) = Filename.concat
+
+type source = { url : string; protocol : string }
+
+let source url =
+  if Validate.valid_remote url then
+    {
+      url;
+      protocol =
+        (if String.starts_with ~prefix:"ssh://" url then "ssh" else "https");
+    }
+  else if
+    List.exists
+      (fun prefix -> String.starts_with ~prefix url)
+      [ "/"; "./"; "../" ]
+  then { url = Unix.realpath url; protocol = "file" }
+  else Fs.fail 500 "expected HTTPS, ssh:// or an explicit filesystem path"
+
+let invoke ?(protocol = "") root args =
+  let keep s =
+    (not (String.starts_with ~prefix:"GIT_" s))
+    || List.exists
+         (fun prefix -> String.starts_with ~prefix s)
+         [
+           "GIT_ASKPASS=";
+           "GIT_TERMINAL_PROMPT=";
+           "GIT_SSH_COMMAND=";
+           "GIT_SSH=";
+         ]
+  in
+  let env = Array.to_list (Unix.environment ()) |> List.filter keep in
+  let env =
+    Array.of_list
+      (("GIT_ALLOW_PROTOCOL=" ^ protocol)
+      :: "GIT_OPTIONAL_LOCKS=0" :: "GIT_NO_LAZY_FETCH=1" :: env)
+  in
+  Process.run ~env "git"
+    ([
+       "-C";
+       root;
+       "-c";
+       "core.hooksPath=/dev/null";
+       "-c";
+       "core.fsmonitor=false";
+       "-c";
+       "submodule.recurse=false";
+     ]
+    @ args)
+
+let checked op (r : Process.output) =
+  match r.status with
+  | Unix.WEXITED 0 -> r.stdout
+  | Unix.WEXITED 127 -> Fs.fail 501 "Git unavailable on PATH"
+  | _ -> Fs.fail 502 ("Git " ^ op ^ " failed")
+
+let run root op args = checked op (invoke root (op :: args))
+let available () = ignore (run "." "--version" [])
+
+let line s =
+  if String.ends_with ~suffix:"\n" s then String.sub s 0 (String.length s - 1)
+  else s
+
+let inspect root =
+  if
+    Fs.kind (root / ".git") <> Some Unix.S_DIR
+    || Fs.kind (root / ".git/commondir") <> None
+    || line (run root "rev-parse" [ "--show-toplevel" ]) <> Unix.realpath root
+    || line (run root "rev-parse" [ "--absolute-git-dir" ])
+       <> Unix.realpath (root / ".git")
+  then Fs.fail 404 "run mess init at the root of an ordinary Git checkout";
+  let oid = line (run root "rev-parse" [ "--verify"; "HEAD^{commit}" ]) in
+  let sym = invoke root [ "symbolic-ref"; "-q"; "--short"; "HEAD" ] in
+  let branch =
+    if sym.status = Unix.WEXITED 1 then None
+    else Some (line (checked "branch lookup" sym))
+  in
+  (oid, branch)
+
+let clone source ~reference dest =
+  Option.iter
+    (fun r ->
+      if not (Validate.valid_ref r) then Fs.fail 500 "invalid revision name")
+    reference;
+  ignore
+    (checked "clone"
+       (invoke ~protocol:source.protocol "."
+          [
+            "clone";
+            "--no-local";
+            "--no-checkout";
+            "--no-recurse-submodules";
+            "--quiet";
+            "--";
+            source.url;
+            dest;
+          ]));
+  let git op args = ignore (run dest op args) in
+  let exists refname =
+    let r = invoke dest [ "show-ref"; "--verify"; "--quiet"; refname ] in
+    if r.status = Unix.WEXITED 1 then false
+    else (
+      ignore (checked "ref lookup" r);
+      true)
+  in
+  let detached name =
+    git "checkout" [ "--quiet"; "--detach"; name ^ "^{commit}"; "--" ]
+  in
+  match reference with
+  | None -> (
+      let _, branch = inspect dest in
+      match branch with
+      | None -> detached "HEAD"
+      | Some b -> git "checkout" [ "--quiet"; b; "--" ])
+  | Some r -> (
+      let remote = "refs/remotes/origin/" ^ r and tag = "refs/tags/" ^ r in
+      match (exists remote && r <> "HEAD", exists tag) with
+      | true, true -> Fs.fail 503 "ambiguous branch and tag"
+      | true, false ->
+          git "checkout" [ "--quiet"; "-B"; r; "--track"; remote; "--" ]
+      | false, true -> detached tag
+      | false, false when Validate.valid_revision (Project.Commit r) ->
+          detached r
+      | _ -> Fs.fail 503 "requested revision is unavailable")
+
+let tracked root =
+  let names op args =
+    run root op args |> String.split_on_char '\000' |> List.filter (( <> ) "")
+  in
+  List.rev_append
+    (names "ls-tree" [ "-rz"; "--name-only"; "HEAD" ])
+    (names "ls-files" [ "-z"; "--cached" ])
+
+let ignored root path =
+  let r =
+    invoke root [ "check-ignore"; "--no-index"; "-q"; "--"; path ^ "/" ]
+  in
+  if r.status = Unix.WEXITED 1 then false
+  else (
+    ignore (checked "ignore lookup" r);
+    true)
+
+let exclude_metadata root =
+  let info = root / ".git/info" in
+  (match Fs.kind info with
+  | None -> Unix.mkdir info 0o700
+  | Some Unix.S_DIR -> ()
+  | _ -> Fs.fail 405 "unsafe .git/info");
+  let path = info / "exclude" in
+  let old =
+    match Fs.kind path with
+    | None -> ""
+    | Some Unix.S_REG -> In_channel.with_open_bin path In_channel.input_all
+    | _ -> Fs.fail 405 "unsafe Git exclude file"
+  in
+  if not (List.mem "/.mess/" (String.split_on_char '\n' old)) then
+    Out_channel.with_open_gen [ Open_creat; Open_append; Open_binary ]
+      0o600 path (fun oc ->
+        if old <> "" && not (String.ends_with ~suffix:"\n" old) then
+          output_char oc '\n';
+        output_string oc "/.mess/\n")
