@@ -36,7 +36,7 @@ selector  = "(" "branch" string ")"
 
 Parentheses delimit lists. Spaces, tabs, CR and LF separate atoms.
 A semicolon outside a string starts a comment ending at LF or EOF.
-Strings use double quotes. The only escapes are `\\"` for a quote and
+Strings use double quotes. The only escapes are `\"` for a quote and
 `\\` for a backslash. NUL bytes and malformed UTF-8 are rejected even
 in comments. Bare atoms and quoted strings are distinct.
 

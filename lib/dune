@@ -1,2 +1,6 @@
 (library
- (name mess_core))
+ (name mess_core)
+ (libraries unix)
+ (foreign_stubs
+  (language c)
+  (names publish)))

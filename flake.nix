@@ -8,15 +8,20 @@
       eachSystem = f: nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
         system: f nixpkgs.legacyPackages.${system}
       );
-      tools = pkgs: with pkgs; [ ocaml dune_3 gnumake ocamlformat reuse ];
+      tools = pkgs: with pkgs; [ ocaml dune_3 gnumake git ocamlformat reuse ];
     in
     {
       packages = eachSystem (pkgs: {
         default = pkgs.ocamlPackages.buildDunePackage {
           pname = "mess";
-          version = "0.1.0";
+          version = "0.2.0";
           src = ./.;
           doCheck = true;
+          nativeCheckInputs = [ pkgs.git ];
+          nativeBuildInputs = [ pkgs.makeWrapper ];
+          postFixup = ''
+            wrapProgram "$out/bin/mess" --suffix PATH : ${pkgs.git}/bin
+          '';
           meta.mainProgram = "mess";
         };
       });
