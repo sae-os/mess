@@ -60,19 +60,48 @@ let run command file =
 
 let usage =
   "Usage: mess (list|validate) [--manifest FILE]\n\
+  \       mess init [--ref REF] [REPOSITORY [DIR]]\n\
   \       mess --help | --version"
 
+let init args =
+  let reference, args =
+    match args with "--ref" :: r :: xs -> (Some r, xs) | _ -> (None, args)
+  in
+  let report =
+    match args with
+    | [] when reference = None -> Workspace.init None
+    | [ repo ] -> Workspace.init ?reference (Some repo)
+    | [ repo; dest ] -> Workspace.init ?reference ~destination:dest (Some repo)
+    | _ -> Fs.fail 400 usage
+  in
+  List.iter prerr_endline report.warnings;
+  Printf.printf
+    "Initialized %s workspace.\n\n\
+    \  Directory    %s\n\
+    \  Manifest     manifest.sexp\n\
+    \  Revision     %s\n\
+    \  Branch       %s\n\
+    \  Projects     %d\n\n\
+     Workspace ready.\n"
+    report.workspace.name report.root
+    (String.sub report.revision 0 7)
+    (Option.value report.branch ~default:"(detached)")
+    (List.length report.workspace.projects);
+  0
+
 let main = function
-  | [] | [ "--help" ] ->
+  | [] | [ "--help" ] | [ "init"; "--help" ] ->
       print_endline usage;
       0
   | [ "--version" ] ->
-      print_endline "mess 0.1.0";
+      print_endline "mess 0.2.0";
       0
+  | "init" :: args -> init args
   | [ (("list" | "validate") as cmd); "--help" ] ->
       Printf.printf "Usage: mess %s [--manifest FILE]\n" cmd;
       0
-  | [ (("list" | "validate") as cmd) ] -> run cmd "manifest.sexp"
+  | [ (("list" | "validate") as cmd) ] ->
+      run cmd (Workspace.manifest (Sys.getcwd ()))
   | [ (("list" | "validate") as cmd); "--manifest"; file ]
     when file <> "" && not (String.starts_with ~prefix:"-" file) ->
       run cmd file
@@ -80,4 +109,31 @@ let main = function
       prerr_endline usage;
       2
 
-let () = exit (main (List.tl (Array.to_list Sys.argv)))
+let failure code message =
+  Printf.eprintf "error[E%03d]: %s\n" code message;
+  match code with
+  | 400 | 450 | 451 | 500 -> 2
+  | 403 -> 5
+  | 401 | 402 | 404 | 405 | 406 | 407 | 408 | 409 -> 3
+  | _ -> 4
+
+let () =
+  let cancel _ = raise Sys.Break in
+  List.iter
+    (fun s -> Sys.set_signal s (Sys.Signal_handle cancel))
+    [ Sys.sigint; Sys.sigterm ];
+  exit
+    (try main (List.tl (Array.to_list Sys.argv)) with
+    | Workspace.Invalid (source, errors) ->
+        List.iter
+          (fun d ->
+            prerr_string (Diagnostic.render ~file:Config.manifest ~source d))
+          (List.take 20 errors);
+        if List.exists (fun (e : Diagnostic.t) -> e.code = 401) errors then 3
+        else 2
+    | Fs.Failure (code, message) -> failure code message
+    | Unix.Unix_error (e, op, path) ->
+        failure 300 (Printf.sprintf "%s %s: %s" op path (Unix.error_message e))
+    | Sys_error msg -> failure 300 msg
+    | End_of_file -> failure 300 "unexpected end of input"
+    | Sys.Break -> failure 504 "initialization interrupted")

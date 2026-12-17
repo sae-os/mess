@@ -53,5 +53,5 @@ run 0 --help
 run 0 list --help
 run 0 validate --help
 run 0 --version
-echo 'mess 0.1.0' | diff - out
+echo 'mess 0.2.0' | diff - out
 test ! -e .mess

@@ -1,23 +1,98 @@
-(tests
+(executables
  (names
   test_core
   test_parser
   test_decode
   test_validate
   test_system
-  test_git
   test_config
   test_ownership
+  test_git
   test_init)
- (libraries mess_core)
+ (libraries mess_core))
+
+(alias
+ (name runtest)
  (deps
-  (source_tree fixtures)))
+  (alias test-unit)
+  (alias test-integration)))
 
 (rule
- (alias runtest)
+ (alias test-unit)
+ (deps
+  (source_tree fixtures))
+ (action
+  (run %{exe:test_core.exe})))
+
+(rule
+ (alias test-unit)
+ (deps
+  (source_tree fixtures))
+ (action
+  (run %{exe:test_parser.exe})))
+
+(rule
+ (alias test-unit)
+ (deps
+  (source_tree fixtures))
+ (action
+  (run %{exe:test_decode.exe})))
+
+(rule
+ (alias test-unit)
+ (deps
+  (source_tree fixtures))
+ (action
+  (run %{exe:test_validate.exe})))
+
+(rule
+ (alias test-unit)
+ (deps
+  (source_tree fixtures))
+ (action
+  (run %{exe:test_system.exe})))
+
+(rule
+ (alias test-unit)
+ (deps
+  (source_tree fixtures))
+ (action
+  (run %{exe:test_config.exe})))
+
+(rule
+ (alias test-unit)
+ (deps
+  (source_tree fixtures))
+ (action
+  (run %{exe:test_ownership.exe})))
+
+(rule
+ (alias test-integration)
+ (deps
+  (source_tree fixtures))
+ (action
+  (run %{exe:test_git.exe})))
+
+(rule
+ (alias test-integration)
+ (deps
+  (source_tree fixtures))
+ (action
+  (run %{exe:test_init.exe})))
+
+(rule
+ (alias test-integration)
  (deps
   test_cli.sh
   (source_tree fixtures)
   ../examples/manifest.sexp)
  (action
   (run bash test_cli.sh %{exe:../bin/main.exe})))
+
+(rule
+ (alias test-integration)
+ (deps
+  test_workspace.sh
+  (source_tree fixtures))
+ (action
+  (run bash test_workspace.sh %{exe:../bin/main.exe})))

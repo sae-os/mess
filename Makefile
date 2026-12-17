@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := build
-.PHONY: build run test check fmt fmt-check lint clean help
+.PHONY: test-unit test-integration  build run test check fmt fmt-check lint clean help
 
 build:
 	dune build
@@ -17,4 +17,7 @@ lint:
 clean:
 	dune clean
 help:
-	@echo 'build (default) | run ARGS="..." | test | check | fmt | fmt-check | lint | clean | help'
+	@echo 'build (default) | run ARGS="..." | test | test-unit | test-integration | check | fmt | fmt-check | lint | clean | help'
+
+test-unit test-integration:
+	dune build @$@

@@ -145,10 +145,14 @@ let exclude_metadata root =
   let old =
     match Fs.kind path with
     | None -> ""
-    | Some Unix.S_REG -> In_channel.with_open_bin path In_channel.input_all
+    | Some Unix.S_REG when (Unix.lstat path).st_nlink = 1 ->
+        In_channel.with_open_bin path In_channel.input_all
     | _ -> Fs.fail 405 "unsafe Git exclude file"
   in
-  if not (List.mem "/.mess/" (String.split_on_char '\n' old)) then
+  if
+    (not (ignored root ".mess"))
+    && not (List.mem "/.mess/" (String.split_on_char '\n' old))
+  then
     Out_channel.with_open_gen [ Open_creat; Open_append; Open_binary ]
       0o600 path (fun oc ->
         if old <> "" && not (String.ends_with ~suffix:"\n" old) then

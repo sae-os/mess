@@ -96,6 +96,8 @@ let init ?reference ?destination:explicit repository =
   let cwd = Sys.getcwd () in
   match repository with
   | None ->
+      if String.starts_with ~prefix:".mess-init-" (Filename.basename cwd) then
+        Fs.fail 409 "cannot adopt a staging directory";
       if reference <> None || explicit <> None then
         Fs.fail 400 "expected repository";
       if Fs.kind (cwd / ".mess") <> None then
