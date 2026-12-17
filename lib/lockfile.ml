@@ -132,3 +132,66 @@ let decode source =
             reject tree.span
               "expected lock format, workspace, object-format and pins")
   with Invalid d -> Error [ d ]
+
+type issue = {
+  diagnostic : Diagnostic.t;
+  manifest_span : Span.t option;
+  lock_span : Span.t option;
+}
+
+let check (manifest : document) located =
+  let issues = ref [] in
+  let stale ?manifest_span ?lock_span message =
+    let primary =
+      match (manifest_span, lock_span) with
+      | Some s, _ -> s
+      | _, Some s -> s
+      | _ -> assert false
+    in
+    let diagnostic =
+      Diagnostic.make ~hint:"run mess update in the workspace" 610 primary
+        message
+    in
+    issues := { diagnostic; manifest_span; lock_span } :: !issues
+  in
+  if manifest.name <> located.lock.workspace then
+    stale ~manifest_span:manifest.name_span ~lock_span:located.doc.name_span
+      "workspace name differs";
+  let pins = Hashtbl.create 16 in
+  List.iter2
+    (fun (decl : declaration) (pin, span) ->
+      Hashtbl.add pins decl.project.id (decl, pin.oid, span))
+    located.doc.declarations
+    (List.combine located.lock.pins located.oid_spans);
+  List.iter
+    (fun (d : declaration) ->
+      let p = d.project in
+      match Hashtbl.find_opt pins p.id with
+      | None -> stale ~manifest_span:d.id_span ("missing pin for " ^ p.id)
+      | Some (old, oid, span) -> (
+          Hashtbl.remove pins p.id;
+          let diff key s t =
+            stale ~manifest_span:s ~lock_span:t ("stale " ^ key ^ " for " ^ p.id)
+          in
+          let q = old.project in
+          if p.path <> q.path then diff "path" d.path_span old.path_span;
+          if p.remote <> q.remote then
+            diff "remote" d.remote_span old.remote_span;
+          if p.parent <> q.parent then
+            diff "parent"
+              (Option.value d.parent_span ~default:d.id_span)
+              (Option.value old.parent_span ~default:old.id_span);
+          if p.revision <> q.revision then
+            diff "selector" d.revision_span old.revision_span
+          else
+            match p.revision with
+            | Commit s when s <> Oid.to_string oid ->
+                diff "commit" d.revision_span span
+            | _ -> ()))
+    manifest.declarations;
+  List.iter
+    (fun (d : declaration) ->
+      if Hashtbl.mem pins d.project.id then
+        stale ~lock_span:d.id_span ("extra pin " ^ d.project.id))
+    located.doc.declarations;
+  List.rev !issues

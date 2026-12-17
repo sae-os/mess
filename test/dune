@@ -1,5 +1,6 @@
 (executables
  (names
+  test_consistency
   test_lockfile
   test_oid
   test_core
@@ -108,3 +109,8 @@
  (alias test-unit)
  (action
   (run %{exe:test_lockfile.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_consistency.exe})))
