@@ -9,7 +9,7 @@ test:
 	dune runtest
 check: build test fmt-check lint
 fmt:
-	dune fmt
+	dune fmt || dune build @fmt
 fmt-check:
 	dune build @fmt
 lint:
