@@ -1,5 +1,6 @@
 (executables
  (names
+  test_state
   test_json
   test_update
   test_operation_lock
@@ -156,3 +157,8 @@
    --locked
    --manifest
    ../examples/manifest.sexp)))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_state.exe})))

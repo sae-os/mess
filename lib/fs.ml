@@ -112,7 +112,7 @@ let sync_dir path =
   let fd = Unix.openfile path [ O_RDONLY; O_CLOEXEC ] 0 in
   Fun.protect ~finally:(fun () -> Unix.close fd) (fun () -> Unix.fsync fd)
 
-let replace ~inputs snap bytes =
+let replace ?(private_file = false) ~inputs snap bytes =
   let parent = Filename.dirname snap.path in
   let tmp =
     Filename.concat parent (".mess-write-" ^ Digest.to_hex (entropy 16))
@@ -135,9 +135,11 @@ let replace ~inputs snap bytes =
           in
           write 0;
           Unix.fchmod fd
-            (match snap.data with
-            | None -> 0o644
-            | Some (_, _, perm, _) -> perm);
+            (if private_file then 0o600
+             else
+               match snap.data with
+               | None -> 0o644
+               | Some (_, _, perm, _) -> perm);
           Unix.fsync fd);
       List.iter verify inputs;
       verify snap;

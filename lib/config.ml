@@ -74,3 +74,5 @@ let decode source =
         Fs.fail 450 "invalid workspace ID or manifest path";
       id
   | _ -> Fs.fail 450 "invalid .mess/config.sexp (expected config format 1)"
+
+let uuid id = id

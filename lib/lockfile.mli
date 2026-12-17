@@ -14,3 +14,4 @@ type issue = {
 }
 
 val check : Project.document -> located -> issue list
+val quote : string -> string
