@@ -13,8 +13,8 @@ let verify_layout dir remote =
     || Fs.kind (dir ^ "/.git/commondir") <> None
   then Fs.fail 712 "expected an ordinary checkout with a private .git directory";
   if
-    Git.local dir [ "config"; "--null"; "--get-all"; "remote.origin.url" ]
-    <> remote ^ "\000"
+    Git.config_values dir "^remote\\.origin\\.url$"
+    <> [ "remote.origin.url\n" ^ remote ]
   then Fs.fail 713 "origin URL differs from manifest";
   if
     Git.config_values dir
@@ -26,7 +26,10 @@ let verify_layout dir remote =
   then Fs.fail 714 "unsupported sparse, shallow or partial checkout"
 
 let observe dir =
-  let oid, branch = Git.inspect dir in
+  let oid, branch =
+    try Git.inspect dir
+    with Fs.Failure (502, _) -> Fs.fail 715 "unborn or unreadable HEAD"
+  in
   let head =
     match Oid.parse oid with Some v -> v | None -> Fs.fail 715 "invalid HEAD"
   in

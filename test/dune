@@ -1,5 +1,6 @@
 (executables
  (names
+  test_sync
   test_pending
   test_scheduler
   test_nested
@@ -199,3 +200,9 @@
  (alias test-unit)
  (action
   (run %{exe:test_pending.exe})))
+
+(rule
+ (alias test-integration)
+ (deps test_resolver.sh)
+ (action
+  (run bash test_resolver.sh %{exe:test_sync.exe})))
