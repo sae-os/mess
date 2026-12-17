@@ -1,7 +1,7 @@
 version = 1
 
 [[annotations]]
-path = [".gitignore", "bin/**", "dune-project", "flake.nix", "flake.lock"]
+path = [".github/**", ".ocamlformat", "Makefile", "lib/**", "test/**", "docs/**", "examples/**", "README.md", ".gitignore", "bin/**", "dune-project", "flake.nix", "flake.lock"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Sreehari Anil"
 SPDX-License-Identifier = "AGPL-3.0-only"
