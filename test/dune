@@ -1,5 +1,6 @@
 (executables
  (names
+  test_scheduler
   test_nested
   test_checkout
   test_planner
@@ -187,3 +188,8 @@
  (alias test-unit)
  (action
   (run %{exe:test_nested.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_scheduler.exe})))
