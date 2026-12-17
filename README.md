@@ -5,8 +5,8 @@ Multi-repository Environment Synchronization System
 MESS describes a workspace of independent Git repositories. Git handles
 branches, commits, forks and pushes. MESS initializes a distribution
 checkout and discovers its manifest from any subdirectory. Projects are
-listed and validated offline. Project synchronization, status reporting
-and distribution lockfiles are deferred.
+listed and validated offline. Maintainers can resolve revisions into a tracked
+lockfile. Project checkout synchronization and status are still deferred.
 
 ## Initialize a workspace
 
@@ -22,17 +22,33 @@ Replace the illustrative URL with a distribution containing a root
 clone. Only the distribution is cloned. See the [workspace guide](docs/workspace.md)
 for destination rules, ownership checks and local paths.
 
+## Select source revisions
+
+From an initialized distribution workspace, review changes before publishing.
+
+```sh
+mess update --dry-run
+mess update
+mess validate --locked
+git diff -- manifest.lock
+```
+
+For the first lock, inspect the new untracked file directly. MESS never stages
+it. A later `mess update kernel` refreshes only that project. See the
+[lockfile guide](docs/lockfiles.md) for tag protection, recovery and JSON.
+
 ## Try it
 
-From the repository root on Linux, run either command with Nix.
+From the repository root on Linux, run these commands with Nix.
 
 ```sh
 nix run . -- validate --manifest examples/manifest.sexp
+nix run . -- validate --locked --json --manifest examples/manifest.sexp
 nix run . -- list --manifest examples/manifest.sexp
 ```
 
 An explicit file takes precedence over the nearest workspace manifest.
-Outside a workspace both commands default to `./manifest.sexp`.
+Outside a workspace read-only commands default to `./manifest.sexp`.
 Use `mess --help`, `mess list --help`, `mess validate --help` or
 `mess --version` after installing the binary.
 
@@ -40,8 +56,8 @@ Validation checks declarations and relationships. A successful check makes
 no claim about the existence of a remote or revision. Listing preserves
 declaration order, including children declared before parents.
 
-Exit codes are 0 for success, 2 for input or schema errors, 3 for conflicts,
-4 for filesystem or Git failures and 5 for a busy initializer. Diagnostics go to stderr. See the [format guide](docs/manifest.md)
+Exit codes are 0 for success, 1 for a stale or missing lock, 2 for input or schema errors, 3 for conflicts,
+4 for filesystem or Git failures and 5 for a busy writer. JSON mode includes errors on stdout. See the [format guide](docs/manifest.md)
 and [example workspace](examples/manifest.sexp).
 
 ## Develop
@@ -57,7 +73,7 @@ make run ARGS="list --manifest examples/manifest.sexp"
 The flake supplies OCaml, Dune, Git, GNU Make, OCamlFormat and REUSE for
 x86-64 and AArch64 Linux. With equivalent native tools, skip the shell.
 Linux builds require a C compiler and renameat2 support.
-The test suite uses Bash and standard Unix comparison tools.
+The test suite uses Bash, Python 3 and standard Unix comparison tools.
 
 | Target | Action |
 | --- | --- |

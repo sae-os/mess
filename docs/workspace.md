@@ -92,7 +92,8 @@ explicitly re-including private metadata in its own ignore rules.
 3. The current directory's manifest outside a workspace.
 
 Discovery requires no Git executable. A broken or symlinked metadata
-directory stops discovery. Validation checks declarations only.
+directory stops discovery. Plain validation checks declarations only.
+Add [`--locked`](lockfiles.md) to compare them with `manifest.lock`.
 Ownership checks run during initialization.
 
 ```scheme

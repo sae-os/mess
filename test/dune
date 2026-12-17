@@ -145,3 +145,14 @@
  (alias test-unit)
  (action
   (run %{exe:test_json.exe})))
+
+(rule
+ (alias test-integration)
+ (deps ../examples/manifest.sexp ../examples/manifest.lock)
+ (action
+  (run
+   %{exe:../bin/main.exe}
+   validate
+   --locked
+   --manifest
+   ../examples/manifest.sexp)))
