@@ -206,3 +206,9 @@
  (deps test_resolver.sh)
  (action
   (run bash test_resolver.sh %{exe:test_sync.exe})))
+
+(rule
+ (alias test-integration)
+ (deps test_sync_cli.py)
+ (action
+  (run python3 test_sync_cli.py %{exe:../bin/main.exe})))
