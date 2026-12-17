@@ -17,3 +17,7 @@ val local : string -> string list -> string
 val config_values : string -> string -> string list
 val has_commit : string -> Oid.t -> bool
 val working : string -> string list -> string
+val clone_full : source -> string -> unit
+val detach : string -> Oid.t -> unit
+val ensure_commit : offline:bool -> string -> source -> Oid.t -> unit
+val tree : string -> Oid.t -> string list

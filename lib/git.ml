@@ -215,3 +215,62 @@ let working dir args =
         ])
   in
   local dir (overrides @ args)
+
+let clone_full src destination =
+  ignore
+    (remote_command "." src "clone"
+       [
+         "--quiet";
+         "--no-local";
+         "--no-checkout";
+         "--no-recurse-submodules";
+         "--reject-shallow";
+         "--";
+         src.url;
+         destination;
+       ])
+
+let ensure_commit ~offline dir src oid =
+  if not (has_commit dir oid) then (
+    if offline then Fs.fail 730 ("unavailable offline: " ^ Oid.to_string oid);
+    ignore
+      (remote_command dir src "fetch"
+         [
+           "--quiet";
+           "--no-tags";
+           "--no-recurse-submodules";
+           "--no-write-fetch-head";
+           "--no-auto-maintenance";
+           "--refmap=";
+           "--";
+           src.url;
+           Oid.to_string oid;
+         ]);
+    if not (has_commit dir oid) then
+      Fs.fail 731 "locked object is unavailable or not a commit")
+
+let tree dir oid =
+  let entries = local dir [ "ls-tree"; "-rz"; Oid.to_string oid ] in
+  String.split_on_char '\000' entries
+  |> List.filter_map (function
+    | "" -> None
+    | entry ->
+        if String.starts_with ~prefix:"160000 " entry then
+          Fs.fail 714 "gitlinks are unsupported";
+        let i = String.index entry '\t' + 1 in
+        Some (String.sub entry i (String.length entry - i)))
+
+let detach dir oid =
+  ignore
+    (working dir
+       [
+         "checkout";
+         "--quiet";
+         "--detach";
+         "--no-overwrite-ignore";
+         Oid.to_string oid ^ "^{commit}";
+         "--";
+       ]);
+  match inspect dir with
+  | head, None when head = Oid.to_string oid -> ()
+  | _ -> Fs.fail 732 "checkout did not reach the locked revision"

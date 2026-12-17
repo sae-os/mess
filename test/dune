@@ -1,5 +1,6 @@
 (executables
  (names
+  test_checkout
   test_planner
   test_inventory
   test_state
@@ -174,3 +175,9 @@
  (alias test-unit)
  (action
   (run %{exe:test_planner.exe})))
+
+(rule
+ (alias test-integration)
+ (deps test_resolver.sh)
+ (action
+  (run bash test_resolver.sh %{exe:test_checkout.exe})))
