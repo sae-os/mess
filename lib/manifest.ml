@@ -85,3 +85,8 @@ let decode tree =
         Ok { name; name_span; declarations = List.map decode_project projects }
     | _ -> reject 100 tree.span "expected workspace with format and name"
   with Decode d -> Error d
+
+let parse source =
+  match Result.bind (Parser.parse source) decode with
+  | Error d -> Error [ d ]
+  | Ok doc -> Validate.workspace doc

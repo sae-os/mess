@@ -1,3 +1,5 @@
 (tests
- (names test_core test_parser test_decode)
- (libraries mess_core))
+ (names test_core test_parser test_decode test_validate)
+ (libraries mess_core)
+ (deps
+  (source_tree fixtures)))
