@@ -154,7 +154,7 @@ let inputs file =
   in
   (ms, ls, ws, doc, old)
 
-let verify file =
+let locked file =
   let ms, ls, ws, doc, old = inputs file in
   let lock =
     match old with None -> Fs.fail 610 "missing manifest.lock" | Some l -> l
@@ -185,7 +185,7 @@ let verify file =
      raise (Invalid problems));
   Fs.verify ms;
   Fs.verify ls;
-  ws
+  (ms, ls, ws, lock.lock)
 
 let run opts =
   let root =
@@ -213,3 +213,7 @@ let run opts =
         Fs.verify ms;
         Fs.verify ls);
       { name = ws.name; changes; changed; written })
+
+let verify file =
+  let _, _, ws, _ = locked file in
+  ws
