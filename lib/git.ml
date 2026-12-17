@@ -16,7 +16,7 @@ let source url =
   then { url = Unix.realpath url; protocol = "file" }
   else Fs.fail 500 "expected HTTPS, ssh:// or an explicit filesystem path"
 
-let invoke ?(protocol = "") root args =
+let invoke ?limit ?(protocol = "") root args =
   let keep s =
     (not (String.starts_with ~prefix:"GIT_" s))
     || List.exists
@@ -34,7 +34,7 @@ let invoke ?(protocol = "") root args =
       (("GIT_ALLOW_PROTOCOL=" ^ protocol)
       :: "GIT_OPTIONAL_LOCKS=0" :: "GIT_NO_LAZY_FETCH=1" :: env)
   in
-  Process.run ~env "git"
+  Process.run ?limit ~env "git"
     ([
        "-C";
        root;
@@ -158,3 +158,32 @@ let exclude_metadata root =
         if old <> "" && not (String.ends_with ~suffix:"\n" old) then
           output_char oc '\n';
         output_string oc "/.mess/\n")
+
+let init_bare dir =
+  ignore (run dir "init" [ "--bare"; "--quiet"; "--object-format=sha1" ])
+
+let remote_command dir src op args =
+  checked op (invoke ~limit:1048576 ~protocol:src.protocol dir (op :: args))
+
+let advertised dir src refname =
+  remote_command dir src "ls-remote" [ "--refs"; "--"; src.url; refname ]
+
+let fetch_commit dir src ~reference ~expected =
+  ignore
+    (remote_command dir src "fetch"
+       [
+         "--quiet";
+         "--depth=1";
+         "--no-tags";
+         "--no-recurse-submodules";
+         "--";
+         src.url;
+         reference;
+       ]);
+  let rev spec = line (run dir "rev-parse" [ "--verify"; spec ]) in
+  if rev "FETCH_HEAD" <> Oid.to_string expected then
+    Fs.fail 622 "reference changed during fetch; retry";
+  let commit = rev "FETCH_HEAD^{commit}" in
+  match Oid.parse commit with
+  | Some oid -> oid
+  | None -> Fs.fail 623 "unsupported object format"

@@ -2,7 +2,7 @@ type output = { status : Unix.process_status; stdout : string; stderr : string }
 
 let rec retry f = try f () with Unix.Unix_error (Unix.EINTR, _, _) -> retry f
 
-let run ?(env = Unix.environment ()) prog args =
+let run ?(limit = max_int) ?(env = Unix.environment ()) prog args =
   let open Unix in
   let r, w = pipe ~cloexec:true () in
   let e, x = pipe ~cloexec:true () in
@@ -46,7 +46,10 @@ let run ?(env = Unix.environment ()) prog args =
               (fun fd ->
                 let n = retry (fun () -> read fd buf 0 (Bytes.length buf)) in
                 if n = 0 then active := List.filter (( <> ) fd) !active
-                else if fd = r then Buffer.add_subbytes out buf 0 n
+                else if fd = r then (
+                  if n > limit - Buffer.length out then
+                    Fs.fail 620 "Git output limit exceeded";
+                  Buffer.add_subbytes out buf 0 n)
                 else
                   Buffer.add_subbytes err buf 0
                     (min n (65536 - Buffer.length err)))
