@@ -91,11 +91,7 @@ let valid_ref s =
 let valid_revision = function
   | Branch s -> s <> "HEAD" && valid_ref s
   | Tag s -> valid_ref s
-  | Commit s ->
-      String.length s = 40
-      && String.for_all
-           (function '0' .. '9' | 'a' .. 'f' -> true | _ -> false)
-           s
+  | Commit s -> Option.is_some (Oid.parse s)
 
 let workspace (doc : document) =
   let errors = ref [] in

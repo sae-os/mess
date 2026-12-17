@@ -1,5 +1,6 @@
 (executables
  (names
+  test_oid
   test_core
   test_parser
   test_decode
@@ -96,3 +97,8 @@
   (source_tree fixtures))
  (action
   (run bash test_workspace.sh %{exe:../bin/main.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_oid.exe})))
