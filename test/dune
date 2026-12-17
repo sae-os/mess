@@ -1,5 +1,6 @@
 (executables
  (names
+  test_update
   test_operation_lock
   test_resolver
   test_consistency
@@ -127,3 +128,8 @@
  (alias test-unit)
  (action
   (run %{exe:test_operation_lock.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_update.exe})))
