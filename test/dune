@@ -7,7 +7,8 @@
   test_system
   test_git
   test_config
-  test_ownership)
+  test_ownership
+  test_init)
  (libraries mess_core)
  (deps
   (source_tree fixtures)))

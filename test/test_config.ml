@@ -17,6 +17,8 @@ let () =
          String.sub text 0 i ^ "2"
          ^ String.sub text (i + 1) (String.length text - i - 1)));
   Fs.temporary "." (fun root ->
+      let root = root ^ "/workspace" in
+      Unix.mkdir root 0o700;
       Unix.mkdir (root ^ "/.mess") 0o700;
       Fs.write (root ^ "/.mess/config.sexp") text;
       let child = root ^ "/child" in

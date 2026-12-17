@@ -106,11 +106,7 @@ let clone source ~reference dest =
     git "checkout" [ "--quiet"; "--detach"; name ^ "^{commit}"; "--" ]
   in
   match reference with
-  | None -> (
-      let _, branch = inspect dest in
-      match branch with
-      | None -> detached "HEAD"
-      | Some b -> git "checkout" [ "--quiet"; b; "--" ])
+  | None -> git "read-tree" [ "--reset"; "-u"; "HEAD" ]
   | Some r -> (
       let remote = "refs/remotes/origin/" ^ r and tag = "refs/tags/" ^ r in
       match (exists remote && r <> "HEAD", exists tag) with
