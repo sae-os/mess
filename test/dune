@@ -1,5 +1,6 @@
 (executables
  (names
+  test_operation_lock
   test_resolver
   test_consistency
   test_lockfile
@@ -121,3 +122,8 @@
  (deps test_resolver.sh)
  (action
   (run bash test_resolver.sh %{exe:test_resolver.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_operation_lock.exe})))
