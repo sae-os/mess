@@ -1,5 +1,12 @@
 (tests
- (names test_core test_parser test_decode test_validate test_system test_git)
+ (names
+  test_core
+  test_parser
+  test_decode
+  test_validate
+  test_system
+  test_git
+  test_config)
  (libraries mess_core)
  (deps
   (source_tree fixtures)))
