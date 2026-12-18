@@ -1,7 +1,7 @@
 let verify dir workspace (e : State.entry) =
-  Inventory.verify_layout dir e.remote;
+  let filters = Inventory.layout dir e.remote in
   State.check_marker dir workspace e;
-  let s = Inventory.observe dir in
+  let s = Inventory.observe ~filters dir in
   if s.head <> e.installed || s.branch <> None || s.dirty || s.busy then
     Fs.fail 732 "checkout verification failed"
 

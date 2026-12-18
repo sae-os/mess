@@ -9,6 +9,9 @@ type entry = {
 val encode : string -> entry list -> string
 val decode : string -> string -> entry list
 val load : string -> string -> Fs.snapshot * entry list
-val save : string -> Fs.snapshot -> entry list -> unit
+
+val save :
+  string -> string -> Fs.snapshot -> entry list -> Fs.snapshot * entry list
+
 val marker : string -> entry -> string
 val check_marker : string -> string -> entry -> unit

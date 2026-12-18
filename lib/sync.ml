@@ -75,8 +75,7 @@ let execute opts root =
   in
   let save e =
     let all = upsert !entries e in
-    State.save w !state all;
-    let s, items = State.load root w in
+    let s, items = State.save root w !state all in
     state := s;
     entries := items;
     Hashtbl.replace records e.id e
@@ -267,15 +266,16 @@ let execute opts root =
   List.iter (fun t -> Hashtbl.add by_id t.row.id t) tasks;
   let work stage =
     (* Refuse metadata overflow before touching any working tree. *)
-    let candidate =
-      List.fold_left
-        (fun all t ->
-          match t.row.action with
-          | Clone | Advance -> upsert all t.next
-          | _ -> all)
-        !entries tasks
-    in
-    ignore (State.decode w (State.encode w candidate));
+    let candidate = Hashtbl.copy records in
+    List.iter
+      (fun t ->
+        match t.row.action with
+        | Clone | Advance -> Hashtbl.replace candidate t.next.id t.next
+        | _ -> ())
+      tasks;
+    ignore
+      (State.decode w
+         (State.encode w (List.of_seq (Hashtbl.to_seq_values candidate))));
     let staged t = path stage t.next.checkout in
     let actual t = path root t.row.path in
     let prepare t =
@@ -310,12 +310,25 @@ let execute opts root =
     if report.errors = [] then (
       check_inputs ();
       let check = distribution () in
-      List.iter
-        (fun t ->
-          match capture (fun () -> verify check t) with
+      (* Target ignore validation for advances uses temporary storage.
+         Keep those checks in the coordinator. *)
+      let results =
+        Scheduler.map ~jobs:opts.jobs
+          (fun t ->
+            if t.row.action = Advance then None
+            else Some (capture (fun () -> verify check t)))
+          tasks
+      in
+      List.iter2
+        (fun t result ->
+          match
+            match result with
+            | Some r -> r
+            | None -> capture (fun () -> verify check t)
+          with
           | Ok () -> ()
           | Error err -> fail report t.row err)
-        tasks);
+        tasks results);
     let apply t =
       check_inputs ();
       verify (distribution ()) t;
