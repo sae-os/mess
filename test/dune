@@ -285,3 +285,11 @@
  (deps workload.py test_budgets.py)
  (action
   (run python3 test_budgets.py %{exe:../bin/main.exe})))
+
+(rule
+ (alias test-integration)
+ (deps
+  test_listing.py
+  (source_tree ../examples))
+ (action
+  (run python3 test_listing.py %{exe:../bin/main.exe})))
