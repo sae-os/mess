@@ -103,8 +103,12 @@ let load root workspace =
   let s = Fs.snapshot ~limit (Filename.concat root ".mess/state.sexp") in
   (s, match Fs.contents s with None -> [] | Some data -> decode workspace data)
 
-let save workspace s entries =
+let save root workspace s entries =
   let data = encode workspace entries in
-  ignore (decode workspace data);
+  let verified = decode workspace data in
   if Fs.contents s <> Some data then
-    Fs.replace ~private_file:true ~inputs:[] s data
+    Fs.replace ~private_file:true ~inputs:[] s data;
+  let next = Fs.snapshot ~limit (Filename.concat root ".mess/state.sexp") in
+  if Fs.contents next <> Some data then
+    Fs.fail 631 "state changed after publication";
+  (next, verified)

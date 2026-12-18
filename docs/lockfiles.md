@@ -4,6 +4,16 @@ The manifest describes which sources to follow. The lock records the exact
 commits selected by a maintainer. Neither file describes local branch state.
 Updating pins leaves all project working trees and indexes alone.
 
+## Worker limits
+
+Update resolves serially by default. Use `mess update --dry-run -j 4`
+to opt into concurrent remote lookups. Supply `-j N` or `--jobs N`
+once, using a decimal integer from 1 through 64. Parallel workers are
+noninteractive. Configure credentials first. Requests for the same remote
+share a session, and identical revisions resolve once per command.
+Only the coordinator replaces the lock after every lookup and input check
+succeeds. A failed resolution leaves the previous lock in place.
+
 ## Maintainer workflow
 
 Initialize the distribution once with `mess init`. From any directory in the

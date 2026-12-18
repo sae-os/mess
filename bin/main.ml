@@ -59,12 +59,12 @@ let run command file =
           2)
 
 let usage =
-  "Usage: mess status [--check] [--json] [PROJECT ...]\n\
+  "Usage: mess status [--jobs N | -j N] [--check] [--json] [PROJECT ...]\n\
   \       mess sync [--dry-run] [--offline] [--jobs N] [--json] [PROJECT ...]\n\
   \       mess list [--manifest FILE]\n\
   \       mess validate [--manifest FILE] [--locked [--json]]\n\
-  \       mess update [--dry-run] [--json] [--accept-moved-tag ID=OID] \
-   [PROJECT ...]\n\
+  \       mess update [--jobs N | -j N] [--dry-run] [--json] \
+   [--accept-moved-tag ID=OID] [PROJECT ...]\n\
   \       mess init [--ref REF] [REPOSITORY [DIR]]\n\
   \       mess --help | --version"
 

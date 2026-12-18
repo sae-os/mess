@@ -4,13 +4,17 @@ Run from anywhere inside an initialized distribution, including a project clone.
 
 ```sh
 mess status
-mess status kernel libc
+mess status kernel libc -j 4
 mess status --check --json
 ```
 
 Selection includes required parents, marked with an asterisk. Rows are sorted
 by ID. The report compares each checkout with both the last installed commit
 and the local lock. It never fetches, writes state or resumes a pending sync.
+
+Status defaults to the CPU count recommended by OCaml, capped at eight.
+Use `-j N` or `--jobs N` once, with a decimal value from 1 to 64.
+One worker runs serially. Results keep their usual order at any limit.
 
 ## Reading the report
 

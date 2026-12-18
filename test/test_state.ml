@@ -27,3 +27,14 @@ let () =
       match State.check_marker root w { e with id = "y" } with
       | exception Fs.Failure (712, _) -> ()
       | _ -> failwith "marker")
+
+let () =
+  Fs.temporary "." (fun root ->
+      Unix.mkdir (Filename.concat root ".mess") 0o700;
+      let id = Config.uuid (Config.create ()) in
+      let before, _ = State.load root id in
+      let after = State.save root id before [] in
+      assert (after = State.load root id);
+      match State.save root id before [] with
+      | exception Fs.Failure (631, _) -> ()
+      | _ -> failwith "stale state snapshot replaced")

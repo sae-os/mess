@@ -121,8 +121,8 @@ let run command args =
     if List.mem "--help" args && not json then (
       print_endline
         (if command = "update" then
-           "Usage: mess update [--dry-run] [--json] [--accept-moved-tag \
-            ID=OID] [PROJECT ...]"
+           "Usage: mess update [--jobs N | -j N] [--dry-run] [--json] \
+            [--accept-moved-tag ID=OID] [PROJECT ...]"
          else "Usage: mess validate --locked [--manifest FILE] [--json]");
       0)
     else if command = "validate" then (
@@ -139,7 +139,8 @@ let run command args =
           (if n = 1 then "" else "s");
       0)
     else
-      let r = Update.run (options args) in
+      let jobs, args = Jobs.parse ~code:630 ~default:1 args in
+      let r = Update.run ~jobs (options args) in
       if json then
         emit ~name:r.name ~changes:r.changes ~changed:(Bool r.changed)
           ~written:(Bool r.written) []

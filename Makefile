@@ -19,7 +19,7 @@ clean:
 help:
 	@echo 'build (default) | run ARGS="..." | test | test-unit | test-integration | check | fmt | fmt-check | lint | clean | help'
 	@echo "test-safety | test-recovery | test-concurrency | test-fuzz | test-stress | test-extended"
-	@echo "bench [PROJECTS=10|100|1000] | bench-all"
+	@echo "bench [PROJECTS=10|100|1000] | bench-all | bench-compare BASELINE=path | bench-quick"
 
 test-unit test-integration:
 	dune build @$@
@@ -57,3 +57,11 @@ bench-all: build
 	@set -e; for n in 10 100 1000; do \
 		python3 -B test/bench.py _build/default/bin/main.exe "$$n" _build/benchmarks; \
 	done
+
+export BASELINE
+.PHONY: bench-compare bench-quick
+bench-compare bench-quick: build
+	case "$$PROJECTS" in 10|100|1000) ;; *) echo "Expected 10, 100 or 1000"; exit 2;; esac
+	mkdir -p _build/benchmarks
+	_build/default/test/bench_state.exe "$$PROJECTS" > "_build/benchmarks/state-$$PROJECTS.json"
+	python3 -B test/focused.py $(@:bench-%=%) _build/default/bin/main.exe "$$PROJECTS"

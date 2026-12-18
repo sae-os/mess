@@ -39,7 +39,7 @@ let index key items =
       Index.add id item map)
     Index.empty items
 
-let plan opts (ws : Project.workspace) old resolve =
+let plan_using opts (ws : Project.workspace) old prepare =
   let selected = index Fun.id opts.ids and accepted = index fst opts.accept in
   let all = Index.is_empty selected in
   let targets = index (fun (p : Project.project) -> p.id) ws.projects in
@@ -90,6 +90,12 @@ let plan opts (ws : Project.workspace) old resolve =
             ()
         | _ -> reject ("unselected pin missing or stale: " ^ id))
     targets;
+  let resolve =
+    prepare
+      (Index.bindings targets
+      |> List.filter_map (fun (id, p) -> if requested id then Some p else None)
+      )
+  in
   let pins =
     Index.bindings targets
     |> List.map (fun (id, (project : Project.project)) ->
@@ -129,6 +135,8 @@ let plan opts (ws : Project.workspace) old resolve =
   if List.exists (fun c -> c.state = Blocked) changes then
     raise (Moved (ws.name, changes));
   ({ workspace = ws.name; object_format = Sha1; pins }, changes)
+
+let plan opts ws old resolve = plan_using opts ws old (fun _ -> resolve)
 
 let required file source = function
   | Ok v -> v
@@ -187,7 +195,7 @@ let locked file =
   Fs.verify ls;
   (ms, ls, ws, lock.lock)
 
-let run opts =
+let run ?(jobs = 1) opts =
   let root =
     match Workspace.discover (Sys.getcwd ()) with
     | None -> Fs.fail 630 "mess update requires an initialized workspace"
@@ -200,9 +208,10 @@ let run opts =
         inputs (Filename.concat root Config.manifest)
       in
       let lock, changes =
-        Resolver.with_session
-          (Filename.concat root ".mess")
-          (plan opts ws (Option.map (fun x -> x.lock) old))
+        let parent = Filename.concat root ".mess"
+        and previous = Option.map (fun x -> x.lock) old in
+        if jobs = 1 then Resolver.with_session parent (plan opts ws previous)
+        else plan_using opts ws previous (Resolver.parallel ~jobs parent)
       in
       let data = Lockfile.encode lock in
       let candidate = required "manifest.lock" data (Lockfile.decode data) in

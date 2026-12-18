@@ -13,6 +13,7 @@ type row = {
 val clean : row -> bool
 
 val inspect :
+  jobs:int ->
   string ->
   string ->
   State.entry list ->
@@ -29,4 +30,4 @@ type report = {
 }
 
 val synchronized : report -> bool
-val run : string list -> report
+val run : ?jobs:int -> string list -> report

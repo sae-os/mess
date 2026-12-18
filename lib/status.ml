@@ -12,13 +12,16 @@ type row = {
 
 let clean r = r.conditions = [] && r.relation = Relation.Equal
 
-let inspect root w entries pins projects =
-  let declared = List.map (fun ((p : Project.project), _) -> p.path) projects in
+let inspect ~jobs root w entries pins projects =
+  let declared = Hashtbl.create 32 in
+  List.iter
+    (fun ((p : Project.project), _) -> Hashtbl.add declared p.path ())
+    projects;
   let tracked = Ownership.index (Git.tracked root) in
   let records = Hashtbl.create 16 and targets = Hashtbl.create 16 in
   List.iter (fun (e : State.entry) -> Hashtbl.add records e.id e) entries;
   List.iter (fun (p : Lockfile.pin) -> Hashtbl.add targets p.project p.oid) pins;
-  List.map
+  Scheduler.map ~jobs
     (fun ((p : Project.project), implicit) ->
       let record = Hashtbl.find_opt records p.id in
       let installed =
@@ -40,7 +43,7 @@ let inspect root w entries pins projects =
       in
       let issue s = { base with conditions = [ s ] } in
       try
-        Ownership.check_ancestors root declared p.path;
+        Ownership.check_ancestors root (Hashtbl.mem declared) p.path;
         if tracked ".mess" <> None || tracked p.path <> None then
           issue "tracked-overlap"
         else
@@ -106,7 +109,7 @@ let lock root (doc : Project.document) =
             (if l.lock.workspace = doc.name then l.lock.pins else []),
             [] ))
 
-let run ids =
+let run ?(jobs = 1) ids =
   let root =
     match Workspace.discover (Sys.getcwd ()) with
     | Some r -> r
@@ -154,7 +157,7 @@ let run ids =
             :: orphans
       in
       let rows =
-        inspect root w entries pins selected
+        inspect ~jobs root w entries pins selected
         |> List.sort (fun a b -> String.compare a.id b.id)
       in
       {

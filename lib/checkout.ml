@@ -1,7 +1,7 @@
 let verify dir workspace (e : State.entry) =
-  Inventory.verify_layout dir e.remote;
+  let filters = Inventory.layout dir e.remote in
   State.check_marker dir workspace e;
-  let s = Inventory.observe dir in
+  let s = Inventory.observe ~filters dir in
   if s.head <> e.installed || s.branch <> None || s.dirty || s.busy then
     Fs.fail 732 "checkout verification failed"
 
@@ -38,24 +38,22 @@ let advance dir workspace (e : State.entry) =
   verify dir workspace e
 
 (* Only the nearest managed boundary belongs to this parent. *)
-let children path paths =
-  let prefix = path ^ "/" in
-  let n = String.length prefix in
-  List.filter_map
-    (fun p ->
-      if String.starts_with ~prefix p then
-        Some (String.sub p n (String.length p - n))
-      else None)
-    paths
-  |> List.sort_uniq String.compare
-  |> List.fold_left
-       (fun acc child ->
-         if
-           List.exists (fun p -> String.starts_with ~prefix:(p ^ "/") child) acc
-         then acc
-         else child :: acc)
-       []
-  |> List.rev
+let child_index paths =
+  let known = Hashtbl.create 32 and children = Hashtbl.create 32 in
+  List.iter (fun path -> Hashtbl.replace known path ()) paths;
+  Hashtbl.iter
+    (fun path () ->
+      let rec walk parent =
+        if parent = "." then ()
+        else if Hashtbl.mem known parent then
+          let n = String.length parent + 1 in
+          Hashtbl.add children parent
+            (String.sub path n (String.length path - n))
+        else walk (Filename.dirname parent)
+      in
+      walk (Filename.dirname path))
+    known;
+  fun path -> List.sort String.compare (Hashtbl.find_all children path)
 
 let check_children dir tracked children =
   let lookup = Ownership.index tracked in
