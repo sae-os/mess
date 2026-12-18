@@ -8,23 +8,32 @@ type observation = {
 
 type t = Missing | Present of observation
 
-let verify_layout dir remote =
+let layout dir remote =
   if
     Fs.kind (dir ^ "/.git") <> Some Unix.S_DIR
     || Fs.kind (dir ^ "/.git/commondir") <> None
   then Fs.fail 712 "expected an ordinary checkout with a private .git directory";
-  if
-    Git.config_values dir "^remote\\.origin\\.url$"
-    <> [ "remote.origin.url\n" ^ remote ]
-  then Fs.fail 713 "origin URL differs from manifest";
-  if
+  let config =
     Git.config_values dir
-      "^(extensions\\.partialclone|remote\\..*\\.promisor|core\\.sparsecheckout)$"
-    |> List.exists (fun s -> not (String.ends_with ~suffix:"\nfalse" s))
+      {|^(remote\.origin\.url|extensions\.partialclone|remote\..*\.promisor|core\.sparsecheckout|filter\..*\.(process|clean|smudge|required))$|}
+  in
+  let filters, other =
+    List.partition (String.starts_with ~prefix:"filter.") config
+  in
+  let origin, flags =
+    List.partition (String.starts_with ~prefix:"remote.origin.url") other
+  in
+  if origin <> [ "remote.origin.url\n" ^ remote ] then
+    Fs.fail 713 "origin URL differs from manifest";
+  if
+    flags |> List.exists (fun s -> not (String.ends_with ~suffix:"\nfalse" s))
     || List.exists
          (fun path -> Fs.kind (dir ^ "/.git/" ^ path) <> None)
          [ "shallow"; "objects/info/alternates"; "info/sparse-checkout" ]
-  then Fs.fail 714 "unsupported sparse, shallow or partial checkout"
+  then Fs.fail 714 "unsupported sparse, shallow or partial checkout";
+  filters
+
+let verify_layout dir remote = ignore (layout dir remote)
 
 let changes raw =
   let flags = ref [] in
@@ -47,7 +56,7 @@ let changes raw =
   in
   loop (String.split_on_char '\000' raw)
 
-let observe dir =
+let observe ?filters dir =
   let oid, branch =
     try Git.inspect dir
     with Fs.Failure (502, _) -> Fs.fail 715 "unborn or unreadable HEAD"
@@ -79,7 +88,7 @@ let observe dir =
     Fs.fail 714 "submodules are unsupported";
   let hidden = List.exists (fun f -> f <> "" && f.[0] <> 'H') files in
   let changes =
-    Git.working dir
+    Git.working ?filters dir
       [
         "status";
         "--porcelain=v1";
@@ -107,8 +116,8 @@ let inspect root workspace record (p : Project.project) =
   match (Fs.kind dir, record) with
   | None, _ -> Missing
   | Some Unix.S_DIR, Some e ->
-      verify_layout dir p.remote;
+      let filters = layout dir p.remote in
       State.check_marker dir workspace e;
-      Present (observe dir)
+      Present (observe ~filters dir)
   | _ ->
       Fs.fail 711 "unmanaged destination exists; move it safely before syncing"

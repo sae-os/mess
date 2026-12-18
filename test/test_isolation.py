@@ -8,6 +8,12 @@ with Fixture(sys.argv[1], 1) as f:
     f.run("update")
     f.run("sync")
     d = f.paths[0]
+    f.git(d, "config", "--add", "remote.origin.url", "https://duplicate.invalid/x")
+    assert "ownership-mismatch" in json.loads(f.run("status", "--json"))["projects"][0]["conditions"]
+    f.git(d, "config", "--unset", "remote.origin.url", "duplicate")
+    f.git(d, "config", "core.sparseCheckout", "true")
+    assert "unsupported-layout" in json.loads(f.run("status","--json"))["projects"][0]["conditions"]
+    f.git(d,"config","--unset","core.sparseCheckout")
     original = f.git(d, "rev-parse", "HEAD")
     for name in ("first-side", "second-side"):
         f.git(d, "switch", "-qc", name, original)

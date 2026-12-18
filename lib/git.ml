@@ -61,14 +61,16 @@ let line s =
   if String.ends_with ~suffix:"\n" s then String.sub s 0 (String.length s - 1)
   else s
 
-let inspect root =
+let verify_root root =
   if
     Fs.kind (root / ".git") <> Some Unix.S_DIR
     || Fs.kind (root / ".git/commondir") <> None
-    || line (run root "rev-parse" [ "--show-toplevel" ]) <> Unix.realpath root
-    || line (run root "rev-parse" [ "--absolute-git-dir" ])
-       <> Unix.realpath (root / ".git")
-  then Fs.fail 404 "run mess init at the root of an ordinary Git checkout";
+    || run root "rev-parse" [ "--show-toplevel"; "--absolute-git-dir" ]
+       <> Unix.realpath root ^ "\n" ^ Unix.realpath (root / ".git") ^ "\n"
+  then Fs.fail 404 "run mess init at the root of an ordinary Git checkout"
+
+let inspect root =
+  verify_root root;
   let oid = line (run root "rev-parse" [ "--verify"; "HEAD^{commit}" ]) in
   let sym = invoke root [ "symbolic-ref"; "-q"; "HEAD" ] in
   let branch =
@@ -210,9 +212,12 @@ let has_commit dir oid =
   r.status = Unix.WEXITED 0 && line r.stdout = "commit"
 
 (* No external filter processes during either inspection or checkout. *)
-let working dir args =
+let working ?filters dir args =
   let overrides =
-    config_values dir "^filter\\..*\\.(process|clean|smudge|required)$"
+    (match filters with
+      | Some xs -> xs
+      | None ->
+          config_values dir "^filter\\..*\\.(process|clean|smudge|required)$")
     |> List.concat_map (fun item ->
         let key = List.hd (String.split_on_char '\n' item) in
         [

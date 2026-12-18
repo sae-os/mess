@@ -10,5 +10,5 @@ type t = Missing | Present of observation
 
 val inspect : string -> string -> State.entry option -> Project.project -> t
 val verify_layout : string -> string -> unit
-val observe : string -> observation
+val observe : ?filters:string list -> string -> observation
 val changes : string -> string list
