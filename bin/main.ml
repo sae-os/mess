@@ -61,7 +61,7 @@ let run command file =
 let usage =
   "Usage: mess status [--jobs N | -j N] [--check] [--json] [PROJECT ...]\n\
   \       mess sync [--dry-run] [--offline] [--jobs N] [--json] [PROJECT ...]\n\
-  \       mess list [--manifest FILE]\n\
+  \       mess list [--manifest FILE] [--locked] [--json]\n\
   \       mess validate [--manifest FILE] [--locked [--json]]\n\
   \       mess update [--jobs N | -j N] [--dry-run] [--json] \
    [--accept-moved-tag ID=OID] [PROJECT ...]\n\
@@ -111,9 +111,11 @@ let main = function
   | [ "validate"; "--help" ] ->
       print_endline usage;
       0
-  | [ ("list" as cmd); "--help" ] ->
-      Printf.printf "Usage: mess %s [--manifest FILE]\n" cmd;
+  | [ "list"; "--help" ] ->
+      print_endline Listing.usage;
       0
+  | "list" :: args when List.mem "--json" args || List.mem "--locked" args ->
+      Listing.run args
   | [ (("list" | "validate") as cmd) ] ->
       run cmd (Workspace.manifest (Sys.getcwd ()))
   | [ (("list" | "validate") as cmd); "--manifest"; file ]

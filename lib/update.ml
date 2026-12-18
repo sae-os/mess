@@ -228,3 +228,16 @@ let run ?(jobs = 1) opts =
 let verify file =
   let _, _, ws, _ = locked file in
   ws
+
+let ordered_pins (ws : Project.workspace) (lock : Lockfile.t) =
+  let by_id = index (fun (pin : pin) -> pin.project.id) lock.pins in
+  List.map
+    (fun (p : Project.project) ->
+      match Index.find_opt p.id by_id with
+      | Some pin -> (p, pin.oid)
+      | None -> Fs.fail 610 ("missing pin: " ^ p.id))
+    ws.projects
+
+let listing file =
+  let _, _, ws, lock = locked file in
+  (ws, ordered_pins ws lock)

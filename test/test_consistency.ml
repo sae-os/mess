@@ -13,6 +13,7 @@ let () =
   let lock = { workspace = ws.name; object_format = Sha1; pins } in
   let check_with doc l = check doc (Result.get_ok (decode (encode l))) in
   assert (check_with doc lock = []);
+  assert (List.map fst (Update.ordered_pins ws lock) = ws.projects);
   let bad l = assert (check_with doc l <> []) in
   bad { lock with workspace = "other" };
   bad { lock with pins = List.tl pins };
