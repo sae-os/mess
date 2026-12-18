@@ -16,7 +16,6 @@ val fetch_commit :
 val local : string -> string list -> string
 val config_values : string -> string -> string list
 val has_commit : string -> Oid.t -> bool
-val verify_root : string -> unit
 val working : ?filters:string list -> string -> string list -> string
 val clone_full : source -> string -> unit
 val detach : string -> Oid.t -> unit

@@ -20,7 +20,13 @@ let () =
       | _ -> failwith "adopted unmanaged path")
 
 let () =
-  assert (
-    Inventory.changes "RM new\000?? old\000UU file\000?? local\000"
-    = [ "conflict"; "modified"; "staged"; "untracked" ]);
-  assert (Inventory.changes "" = [])
+  let headers = "# branch.oid a\000# branch.head topic\000" in
+  assert (Inventory.porcelain headers = ("a", "topic", []));
+  let _, _, flags =
+    Inventory.porcelain
+      (headers ^ "2 RM path\000? old\npath\000u UU file\000? local\000")
+  in
+  assert (flags = [ "conflict"; "modified"; "staged"; "untracked" ]);
+  match Inventory.porcelain (headers ^ "2 R. path\000") with
+  | exception Fs.Failure (505, _) -> ()
+  | _ -> failwith "missing rename source"

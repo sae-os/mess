@@ -35,24 +35,43 @@ let layout dir remote =
 
 let verify_layout dir remote = ignore (layout dir remote)
 
-let changes raw =
-  let flags = ref [] in
+let porcelain raw =
+  let head = ref None and branch = ref None and flags = ref [] in
+  let invalid () = Fs.fail 505 "invalid Git status output" in
   let add x = if not (List.mem x !flags) then flags := x :: !flags in
   let rec loop = function
-    | [] | [ "" ] -> List.sort String.compare !flags
-    | line :: rest when String.length line >= 3 ->
-        let xy = String.sub line 0 2 in
-        (match xy with
-        | "??" -> add "untracked"
-        | "DD" | "AU" | "UD" | "UA" | "DU" | "AA" | "UU" -> add "conflict"
-        | _ ->
-            if line.[0] <> ' ' then add "staged";
-            if line.[1] <> ' ' then add "modified");
-        loop
-          (if String.contains xy 'R' || String.contains xy 'C' then
-             List.drop 1 rest
-           else rest)
-    | _ -> Fs.fail 505 "invalid Git status output"
+    | [ "" ] -> (
+        match (!head, !branch) with
+        | Some oid, Some name -> (oid, name, List.sort String.compare !flags)
+        | _ -> invalid ())
+    | line :: rest when String.starts_with ~prefix:"# " line ->
+        let field prefix v =
+          if String.starts_with ~prefix line then (
+            if !v <> None then invalid ();
+            let n = String.length prefix in
+            v := Some (String.sub line n (String.length line - n)))
+        in
+        field "# branch.oid " head;
+        field "# branch.head " branch;
+        loop rest
+    | line :: rest when String.length line >= 3 && line.[1] = ' ' -> (
+        match line.[0] with
+        | '?' ->
+            add "untracked";
+            loop rest
+        | 'u' ->
+            add "conflict";
+            loop rest
+        | ('1' | '2') when String.length line > 5 && line.[4] = ' ' ->
+            if line.[2] <> '.' then add "staged";
+            if line.[3] <> '.' then add "modified";
+            if line.[0] = '2' then
+              match rest with
+              | old :: tail when old <> "" -> loop tail
+              | _ -> invalid ()
+            else loop rest
+        | _ -> invalid ())
+    | _ -> invalid ()
   in
   loop (String.split_on_char '\000' raw)
 
@@ -87,17 +106,22 @@ let observe ?filters dir =
   if List.exists (fun f -> String.starts_with ~prefix:"H 160000 " f) files then
     Fs.fail 714 "submodules are unsupported";
   let hidden = List.exists (fun f -> f <> "" && f.[0] <> 'H') files in
-  let changes =
+  let reported, name, changes =
     Git.working ?filters dir
       [
         "status";
-        "--porcelain=v1";
+        "--porcelain=v2";
+        "--branch";
+        "--no-ahead-behind";
         "-z";
         "--untracked-files=all";
         "--ignore-submodules=none";
       ]
-    |> changes
+    |> porcelain
   in
+  (* Cross-check the symbolic ref. A branch can literally be named (detached). *)
+  if reported <> oid || name <> Option.value ~default:"(detached)" branch then
+    Fs.fail 715 "HEAD changed during inspection";
   let changes =
     if hidden && changes = [] then [ "hidden-index" ] else changes
   in

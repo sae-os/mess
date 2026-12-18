@@ -14,6 +14,12 @@ with Fixture(sys.argv[1], 1) as f:
     f.git(d, "config", "core.sparseCheckout", "true")
     assert "unsupported-layout" in json.loads(f.run("status","--json"))["projects"][0]["conditions"]
     f.git(d,"config","--unset","core.sparseCheckout")
+    f.git(d, "mv", "file", "renamed\nλ")
+    assert "staged" in json.loads(f.run("status","--json"))["projects"][0]["conditions"]
+    f.git(d, "mv", "renamed\nλ", "file")
+    f.git(d, "update-index", "--assume-unchanged", "file")
+    assert "hidden-index" in json.loads(f.run("status","--json"))["projects"][0]["conditions"]
+    f.git(d, "update-index", "--no-assume-unchanged", "file")
     original = f.git(d, "rev-parse", "HEAD")
     for name in ("first-side", "second-side"):
         f.git(d, "switch", "-qc", name, original)

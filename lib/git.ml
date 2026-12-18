@@ -61,30 +61,42 @@ let line s =
   if String.ends_with ~suffix:"\n" s then String.sub s 0 (String.length s - 1)
   else s
 
-let verify_root root =
+let inspect root =
+  let invalid () =
+    Fs.fail 404 "run mess init at the root of an ordinary Git checkout"
+  in
   if
     Fs.kind (root / ".git") <> Some Unix.S_DIR
     || Fs.kind (root / ".git/commondir") <> None
-    || run root "rev-parse" [ "--show-toplevel"; "--absolute-git-dir" ]
-       <> Unix.realpath root ^ "\n" ^ Unix.realpath (root / ".git") ^ "\n"
-  then Fs.fail 404 "run mess init at the root of an ordinary Git checkout"
-
-let inspect root =
-  verify_root root;
-  let oid = line (run root "rev-parse" [ "--verify"; "HEAD^{commit}" ]) in
-  let sym = invoke root [ "symbolic-ref"; "-q"; "HEAD" ] in
-  let branch =
-    if sym.status = Unix.WEXITED 1 then None
-    else
-      let name = line (checked "branch lookup" sym) in
-      let prefix = "refs/heads/" in
-      Some
-        (if String.starts_with ~prefix name then
-           String.sub name (String.length prefix)
-             (String.length name - String.length prefix)
-         else name)
+  then invalid ();
+  let prefix =
+    Unix.realpath root ^ "\n" ^ Unix.realpath (root / ".git") ^ "\n"
   in
-  (oid, branch)
+  let result =
+    run root "rev-parse"
+      [
+        "--show-toplevel";
+        "--absolute-git-dir";
+        "HEAD^{commit}";
+        "--symbolic-full-name";
+        "HEAD";
+      ]
+  in
+  if not (String.starts_with ~prefix result) then invalid ();
+  let offset = String.length prefix in
+  match
+    String.split_on_char '\n'
+      (String.sub result offset (String.length result - offset))
+  with
+  | [ oid; name; "" ] when oid <> "" && name <> "" ->
+      let branch =
+        if name = "HEAD" then None
+        else if String.starts_with ~prefix:"refs/heads/" name then
+          Some (String.sub name 11 (String.length name - 11))
+        else Some name
+      in
+      (oid, branch)
+  | _ -> Fs.fail 502 "invalid repository identity"
 
 let clone source ~reference dest =
   Option.iter
