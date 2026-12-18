@@ -88,9 +88,13 @@ log.write_text("")
 for args in [("-j", "0"), ("--jobs", "65"), ("bogus",), ("child", "child")]:
     sync(*args, code=2)
 before = snapshot()
-assert run("status", "--help") == "Usage: mess status [--check] [PROJECT ...]\n"
+assert run("status", "--help") == "Usage: mess status [--check] [--json] [PROJECT ...]\n"
 for args in [("child","child"),("unknown",),("--check","--check")]:
     run("status", *args, code=2)
+assert run("status","--json","unknown",code=2)["errors"]
+report = run("status","--json")
+assert report["attention"] == 3 and report["lockfile"] == "valid"
+assert report["projects"][0]["conditions"] == ["missing"]
 assert "3 projects, 3 require attention" in run("status")
 assert "parent*" in run("status","--check","child",code=1)
 plan = sync("--dry-run", "child")
@@ -119,9 +123,19 @@ child = Path("src/tools/child")
 original_child = git(child, "rev-parse", "HEAD")
 before = snapshot()
 assert "2 projects, 0 require attention" in run("status","child","--check")
+report=run("status","--json","--check","child")
+assert report["synchronized"] and report["projects"][1]["implicit"]
+assert report["projects"][0]["head"] == original_child
 assert snapshot()==before
 run("update", "parent")
 git(child, "switch", "-qc", "dev")
+check=subprocess.run([mess,"status","child","--check","--json"],capture_output=True,text=True)
+assert check.returncode==1 and not check.stderr
+r=json.loads(check.stdout)
+assert r["success"] and not r["synchronized"]
+assert r["projects"][0]["conditions"]==["on-branch"]
+assert r["projects"][1]["relation"]=="behind"
+
 (root / "c/file").write_text("other")
 commit("../c", "new")
 run("update", "child")
@@ -217,6 +231,7 @@ prior_child = git(child, "rev-parse", "HEAD")
 without_child = "\n".join(line for line in src.splitlines() if not line.startswith('(project "child"'))
 manifest.write_text(without_child)
 run("update")
+assert any("orphan" in w for w in run("status","--json")["conditions"])
 assert sync()["projects"][0]["action"] == "orphan"
 assert git(child, "rev-parse", "HEAD") == prior_child
 (root / "p/tools/child").mkdir(parents=True)

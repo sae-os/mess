@@ -1,7 +1,7 @@
 open Mess_core
 open Status
 
-let usage = "Usage: mess status [--check] [PROJECT ...]"
+let usage = "Usage: mess status [--check] [--json] [PROJECT ...]"
 let short = function None -> "-" | Some v -> String.sub (Oid.to_string v) 0 7
 
 let detail r =
@@ -49,25 +49,91 @@ let exit_code = function
 
 let error (n, msg) = Printf.eprintf "error[E%03d]: %s\n" n msg
 
+open Json
+
+let strings xs = Array (List.map (fun x -> String x) xs)
+let oid = function None -> Null | Some x -> String (Oid.to_string x)
+
+let project x =
+  let rel, a, b =
+    match x.relation with
+    | Equal -> ("equal", Int 0, Int 0)
+    | Ahead n -> ("ahead", Int n, Int 0)
+    | Behind n -> ("behind", Int 0, Int n)
+    | Diverged (a, b) -> ("diverged", Int a, Int b)
+    | Unknown -> ("unknown", Null, Null)
+  in
+  Object
+    [
+      ("id", String x.id);
+      ("path", String x.path);
+      ("implicit", Bool x.implicit);
+      ("head", oid x.head);
+      ("locked", oid x.locked);
+      ("installed", oid x.installed);
+      ("branch", match x.branch with None -> Null | Some s -> String s);
+      ("relation", String rel);
+      ("ahead", a);
+      ("behind", b);
+      ("conditions", strings x.conditions);
+    ]
+
+let emit r =
+  let diagnostic (n, msg) =
+    Object
+      [ ("code", String (Printf.sprintf "E%03d" n)); ("message", String msg) ]
+  in
+  Object
+    [
+      ("schema", Int 1);
+      ("command", String "status");
+      ("workspace", if r.workspace = "" then Null else String r.workspace);
+      ("success", Bool (r.errors = []));
+      ("synchronized", Bool (synchronized r));
+      ("lockfile", String r.lockfile);
+      ("conditions", strings r.warnings);
+      ("total", Int (List.length r.rows));
+      ("attention", Int (attention r));
+      ("projects", Array (List.map project r.rows));
+      ("errors", Array (List.map diagnostic r.errors));
+    ]
+  |> encode |> print_endline
+
 let run args =
   if args = [ "--help" ] then (
     print_endline usage;
     0)
   else
+    let json = List.mem "--json" args in
+    let filtered = List.filter (( <> ) "--json") args in
+    let duplicate = List.length args > List.length filtered + 1 in
+    let args = filtered in
     let check = List.mem "--check" args in
     let ids = List.filter (( <> ) "--check") args in
     let fail n msg =
-      error (n, msg);
+      if json then
+        emit
+          {
+            workspace = "";
+            rows = [];
+            warnings = [];
+            errors = [ (n, msg) ];
+            lockfile = "unknown";
+          }
+      else error (n, msg);
       exit_code n
     in
     try
       if
-        List.length args > List.length ids + 1
+        duplicate
+        || List.length args > List.length ids + 1
         || not (List.for_all Validate.valid_id ids)
       then Fs.fail 700 usage;
       let r = Status.run ids in
-      human r;
-      List.iter error r.errors;
+      if json then emit r
+      else (
+        human r;
+        List.iter error r.errors);
       if r.errors <> [] then 2
       else if check && not (synchronized r) then 1
       else 0

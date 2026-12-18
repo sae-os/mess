@@ -59,7 +59,7 @@ let run command file =
           2)
 
 let usage =
-  "Usage: mess status [--check] [PROJECT ...]\n\
+  "Usage: mess status [--check] [--json] [PROJECT ...]\n\
   \       mess sync [--dry-run] [--offline] [--jobs N] [--json] [PROJECT ...]\n\
   \       mess list [--manifest FILE]\n\
   \       mess validate [--manifest FILE] [--locked [--json]]\n\
