@@ -157,6 +157,35 @@ let ignored root path =
     ignore (checked "ignore lookup" r);
     true)
 
+(* Validated manifest paths use portable ASCII. Keep batches comfortably
+   below argv limits. Fall back to individual queries on mixed invalid paths
+   so one blocked checkout cannot mask other diagnostics. *)
+let ignored_paths root paths =
+  let found = Hashtbl.create 32 and fallback = Hashtbl.create 8 in
+  let query batch =
+    let args = List.map (fun p -> p ^ "/") batch in
+    let r = invoke root ("check-ignore" :: "--no-index" :: "--" :: args) in
+    match r.status with
+    | Unix.WEXITED 0 ->
+        String.split_on_char '\n' r.stdout
+        |> List.iter (fun p -> Hashtbl.replace found p ())
+    | Unix.WEXITED 1 -> ()
+    | _ -> List.iter (fun p -> Hashtbl.replace fallback p ()) batch
+  in
+  let rec loop acc size = function
+    | [] -> if acc <> [] then query acc
+    | p :: rest as all ->
+        let n = String.length p + 16 in
+        if size + n > 65536 && acc <> [] then (
+          query acc;
+          loop [] 0 all)
+        else loop (p :: acc) (size + n) rest
+  in
+  loop [] 0 paths;
+  fun p ->
+    if Hashtbl.mem fallback p then ignored root p
+    else Hashtbl.mem found (p ^ "/")
+
 let exclude_metadata root =
   let info = root / ".git/info" in
   (match Fs.kind info with

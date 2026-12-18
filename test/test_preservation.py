@@ -20,3 +20,13 @@ with Fixture(sys.argv[1], nested=True) as f:
     for args in [("-j","0"),("--jobs","65"),("-j","1","--jobs","1"),("-j","+1"),("-j",)]:
         f.run("status", *args, "--json", code=2)
     assert snapshot(f.root)==before
+
+    def plan(jobs):
+        import json
+        value=json.loads(f.run("sync","--dry-run","--json","-j",jobs))
+        assert value.pop("jobs")==int(jobs)
+        return value
+    assert plan("1")==plan("8")
+    assert not any("ignore rule" in c for p in plan("2")["projects"] for c in p["conditions"])
+    (f.root / ".gitignore").write_text("")
+    assert any("ignore rule" in c for p in plan("2")["projects"] for c in p["conditions"])

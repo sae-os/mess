@@ -175,6 +175,13 @@ let execute opts root =
       | Some f -> Fs.fail 711 ("distribution tracks " ^ String.escaped f)
   in
   let check_root = distribution () in
+  let ignored =
+    Git.ignored_paths root
+      (List.filter_map
+         (fun ((p : Lockfile.pin), _) ->
+           if p.project.parent = None then Some p.project.path else None)
+         selected)
+  in
   let plan ((pin : Lockfile.pin), _) row =
     let p = pin.project in
     check_root row;
@@ -198,7 +205,7 @@ let execute opts root =
         warn row msg
     | Keep -> row.result <- "unchanged"
     | _ -> ());
-    if p.parent = None && not (Git.ignored root p.path) then
+    if p.parent = None && not (ignored p.path) then
       warn row "missing distribution ignore rule";
     let children = children_of p.path in
     let dir = path root p.path in
@@ -232,15 +239,28 @@ let execute opts root =
     in
     { pin; row; record = old; observed; next; download; children }
   in
+  (* Forked workers return their own copies of rows. Apply the observations
+     to the coordinator's rows so report and task mutations stay linked. *)
+  let observations =
+    Scheduler.map ~jobs:opts.jobs
+      (fun (item, row) ->
+        let result = capture (fun () -> plan item row) in
+        (row, result))
+      (List.combine selected rows)
+  in
   let tasks =
     List.map2
-      (fun item row ->
-        match capture (fun () -> plan item row) with
+      (fun row (observed, result) ->
+        row.current <- observed.current;
+        row.action <- observed.action;
+        row.result <- observed.result;
+        row.conditions <- observed.conditions;
+        match result with
         | Error err ->
             fail report row err;
             None
-        | Ok task -> Some task)
-      selected rows
+        | Ok t -> Some { t with row })
+      rows observations
     |> List.filter_map Fun.id
   in
   let by_id = Hashtbl.create 32 in

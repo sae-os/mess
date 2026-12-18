@@ -21,3 +21,4 @@ val clone_full : source -> string -> unit
 val detach : string -> Oid.t -> unit
 val ensure_commit : offline:bool -> string -> source -> Oid.t -> unit
 val tree : string -> Oid.t -> string list
+val ignored_paths : string -> string list -> string -> bool
