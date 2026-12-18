@@ -11,4 +11,9 @@ type report = {
 
 exception Invalid of string * Diagnostic.t list
 
-val init : ?reference:string -> ?destination:string -> string option -> report
+val init :
+  ?commit:Oid.t ->
+  ?reference:string ->
+  ?destination:string ->
+  string option ->
+  report

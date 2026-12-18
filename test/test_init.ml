@@ -36,6 +36,15 @@ let () =
       Fs.write (root ^ "/manifest.sexp") (Fs.read "fixtures/valid/minimal.sexp");
       commit ();
       let report = init () in
+      let id = report.revision in
+      git [ "update-ref"; "refs/heads/" ^ id; "HEAD" ];
+      git [ "update-ref"; "refs/tags/" ^ id; "HEAD" ];
+      let exact =
+        Workspace.init
+          ~commit:(Option.get (Oid.parse id))
+          ~destination:(root ^ "/exact") (Some root)
+      in
+      assert (exact.branch = None && exact.revision = id);
       assert (report.branch = Some "main" && report.workspace.name = "OS");
       assert (Workspace.discover dest = Some dest);
       assert (Fs.kind (dest ^ "/a") = None);

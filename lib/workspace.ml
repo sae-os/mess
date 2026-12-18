@@ -92,8 +92,10 @@ let destination url explicit =
        existing clone";
   (parent, dest)
 
-let init ?reference ?destination:explicit repository =
+let init ?commit ?reference ?destination:explicit repository =
   let cwd = Sys.getcwd () in
+  if commit <> None && (reference <> None || repository = None) then
+    Fs.fail 400 "expected --commit OID REPOSITORY";
   match repository with
   | None ->
       if String.starts_with ~prefix:".mess-init-" (Filename.basename cwd) then
@@ -115,7 +117,14 @@ let init ?reference ?destination:explicit repository =
       in
       Fs.guard lock (fun () ->
           Fs.temporary parent (fun stage ->
-              Git.clone source ~reference stage;
+              (match commit with
+              | None -> Git.clone source ~reference stage
+              | Some oid ->
+                  Git.clone_full source stage;
+                  Git.ensure_commit ~offline:false stage source oid;
+                  Git.detach stage oid;
+                  if Git.inspect stage <> (Oid.to_string oid, None) then
+                    Fs.fail 503 "wrong distribution commit");
               let report = prepare stage in
               outside parent;
               Fs.publish stage dest;
