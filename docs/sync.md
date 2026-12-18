@@ -30,9 +30,9 @@ obsolete checkout. Removed projects can appear as orphans.
   A proposed action can still fail when its target tree becomes available.
 * `--offline` permits real checkout changes using existing local objects.
   Missing clones and unavailable objects require an online run.
-* `--jobs N` or `-j N` bounds parallel preparation from 1 to 64 workers
+* `--jobs N` or `-j N` bounds parallel inspection, preflight and preparation from 1 to 64 workers
   (default 4). Configure credentials in advance for parallel downloads.
-  Checkout changes run serially, parents first.
+  Checkout changes run serially, parents first. The same limit applies to dry runs.
 
 ## Working on a project
 

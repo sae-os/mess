@@ -79,6 +79,13 @@ Exit codes are 0 for success, 1 for a stale or missing lock or failed status che
 4 for filesystem or Git failures and 5 for a busy writer. JSON mode includes errors on stdout. See the [format guide](docs/manifest.md)
 and [example workspace](examples/manifest.sexp).
 
+## Worker limits
+
+Use `-j N` or `--jobs N` with status, sync and update. Status uses up to
+eight workers by default and sync uses four. Update stays serial unless
+you request parallel resolution. See [performance measurements](docs/performance.md)
+for the local comparison commands and results.
+
 ## Develop
 
 ```sh
