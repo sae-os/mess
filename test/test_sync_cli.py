@@ -88,6 +88,11 @@ log.write_text("")
 for args in [("-j", "0"), ("--jobs", "65"), ("bogus",), ("child", "child")]:
     sync(*args, code=2)
 before = snapshot()
+assert run("status", "--help") == "Usage: mess status [--check] [PROJECT ...]\n"
+for args in [("child","child"),("unknown",),("--check","--check")]:
+    run("status", *args, code=2)
+assert "3 projects, 3 require attention" in run("status")
+assert "parent*" in run("status","--check","child",code=1)
 plan = sync("--dry-run", "child")
 assert [p["id"] for p in plan["projects"]] == ["child", "parent"]
 assert plan["projects"][1]["implicit"]
@@ -112,6 +117,9 @@ assert git("src", "branch", "--show-current") == ""
 assert not Path("util").exists()
 child = Path("src/tools/child")
 original_child = git(child, "rev-parse", "HEAD")
+before = snapshot()
+assert "2 projects, 0 require attention" in run("status","child","--check")
+assert snapshot()==before
 run("update", "parent")
 git(child, "switch", "-qc", "dev")
 (root / "c/file").write_text("other")
@@ -248,6 +256,7 @@ os.environ["PATH"] = saved_path
 assert git("util", "rev-parse", "HEAD") == target
 pending = Path(".mess/pending.sexp")
 assert pending.exists()
+assert "pending util" in run("status","--check",code=1)
 pending_bytes = pending.read_bytes()
 run("update", "util", code=3)
 Path("util/local").touch()
@@ -285,6 +294,7 @@ for case in ["cancel", "edit", "destination"]:
         assert len(active) == 2
         sync(code=5)
         sync("--dry-run", code=5)
+        run("status", code=5)
         run("update", code=5)
         if case == "cancel":
             proc.terminate()

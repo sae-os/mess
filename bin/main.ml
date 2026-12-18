@@ -59,7 +59,8 @@ let run command file =
           2)
 
 let usage =
-  "Usage: mess sync [--dry-run] [--offline] [--jobs N] [--json] [PROJECT ...]\n\
+  "Usage: mess status [--check] [PROJECT ...]\n\
+  \       mess sync [--dry-run] [--offline] [--jobs N] [--json] [PROJECT ...]\n\
   \       mess list [--manifest FILE]\n\
   \       mess validate [--manifest FILE] [--locked [--json]]\n\
   \       mess update [--dry-run] [--json] [--accept-moved-tag ID=OID] \
@@ -94,6 +95,7 @@ let init args =
   0
 
 let main = function
+  | "status" :: args -> Status_cli.run args
   | "sync" :: args -> Sync_cli.run args
   | "update" :: args -> Locked.run "update" args
   | "validate" :: args when List.mem "--locked" args || List.mem "--json" args
