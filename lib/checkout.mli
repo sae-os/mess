@@ -2,7 +2,7 @@ val stage : string -> string -> State.entry -> unit
 val verify : string -> string -> State.entry -> unit
 val destination : string -> string -> string
 val advance : string -> string -> State.entry -> unit
-val children : string -> string list -> string list
+val child_index : string list -> string -> string list
 
 val check_tree :
   root:string ->

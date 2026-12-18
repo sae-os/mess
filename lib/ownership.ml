@@ -96,8 +96,7 @@ let check_ancestors root declared relative =
         | Some Unix.S_DIR ->
             if
               Fs.kind (path dir ".mess") <> None
-              || Fs.kind (path dir ".git") <> None
-                 && not (List.mem next declared)
+              || (Fs.kind (path dir ".git") <> None && not (declared next))
             then Fs.fail 711 ("foreign checkout at " ^ next);
             walk next rest
         | _ -> Fs.fail 711 ("unsafe ancestor " ^ next))

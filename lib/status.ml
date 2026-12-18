@@ -13,7 +13,10 @@ type row = {
 let clean r = r.conditions = [] && r.relation = Relation.Equal
 
 let inspect root w entries pins projects =
-  let declared = List.map (fun ((p : Project.project), _) -> p.path) projects in
+  let declared = Hashtbl.create 32 in
+  List.iter
+    (fun ((p : Project.project), _) -> Hashtbl.add declared p.path ())
+    projects;
   let tracked = Ownership.index (Git.tracked root) in
   let records = Hashtbl.create 16 and targets = Hashtbl.create 16 in
   List.iter (fun (e : State.entry) -> Hashtbl.add records e.id e) entries;
@@ -40,7 +43,7 @@ let inspect root w entries pins projects =
       in
       let issue s = { base with conditions = [ s ] } in
       try
-        Ownership.check_ancestors root declared p.path;
+        Ownership.check_ancestors root (Hashtbl.mem declared) p.path;
         if tracked ".mess" <> None || tracked p.path <> None then
           issue "tracked-overlap"
         else

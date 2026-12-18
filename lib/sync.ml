@@ -32,9 +32,6 @@ type task = {
 
 let path = Filename.concat
 
-let record entries id =
-  List.find_opt (fun (e : State.entry) -> e.id = id) entries
-
 let upsert entries (e : State.entry) =
   e :: List.filter (fun (r : State.entry) -> r.id <> e.id) entries
 
@@ -69,6 +66,8 @@ let execute opts root =
   ignore (Git.inspect root);
   let inputs = [ config; ms; ls ] in
   let state, entries = State.load root w in
+  let records = Hashtbl.create 32 in
+  List.iter (fun (e : State.entry) -> Hashtbl.add records e.id e) entries;
   let state = ref state and entries = ref entries in
   let check_inputs () =
     List.iter Fs.verify inputs;
@@ -79,7 +78,8 @@ let execute opts root =
     State.save w !state all;
     let s, items = State.load root w in
     state := s;
-    entries := items
+    entries := items;
+    Hashtbl.replace records e.id e
   in
   (match Pending.load root w with
   | None -> ()
@@ -97,12 +97,36 @@ let execute opts root =
       Pending.clear root w t);
   let declared = List.map (fun (p : Project.project) -> p.path) ws.projects in
   let retained = List.map (fun (e : State.entry) -> e.path) !entries in
-  let paths = declared @ retained in
+  let children_of = Checkout.child_index (declared @ retained) in
+  let ids = Hashtbl.create 32
+  and paths = Hashtbl.create 32
+  and owners = Hashtbl.create 32
+  and removed = Hashtbl.create 32 in
+  List.iter
+    (fun (p : Project.project) ->
+      Hashtbl.add ids p.id ();
+      Hashtbl.add paths p.path ())
+    ws.projects;
+  List.iter
+    (fun (e : State.entry) ->
+      Hashtbl.add owners (String.lowercase_ascii e.path) e.id;
+      if not (Hashtbl.mem paths e.path) then Hashtbl.add removed e.path e.id)
+    !entries;
+  let conflict p id =
+    let other map key =
+      match Hashtbl.find_opt map key with
+      | Some owner -> owner <> id
+      | None -> false
+    in
+    let rec above path =
+      path <> "." && (other removed path || above (Filename.dirname path))
+    in
+    other owners (String.lowercase_ascii p) || above (Filename.dirname p)
+  in
   let orphaned =
     List.filter_map
       (fun (e : State.entry) ->
-        if List.exists (fun (p : Project.project) -> p.id = e.id) ws.projects
-        then None
+        if Hashtbl.mem ids e.id then None
         else
           Some
             {
@@ -145,7 +169,7 @@ let execute opts root =
     let lookup = Ownership.index (Git.tracked root) in
     if lookup ".mess" <> None then Fs.fail 711 "distribution tracks .mess";
     fun row ->
-      Ownership.check_ancestors root declared row.path;
+      Ownership.check_ancestors root (Hashtbl.mem paths) row.path;
       match lookup row.path with
       | None -> ()
       | Some f -> Fs.fail 711 ("distribution tracks " ^ String.escaped f)
@@ -154,18 +178,9 @@ let execute opts root =
   let plan ((pin : Lockfile.pin), _) row =
     let p = pin.project in
     check_root row;
-    List.iter
-      (fun (e : State.entry) ->
-        if
-          e.id <> p.id
-          && (String.equal
-                (String.lowercase_ascii e.path)
-                (String.lowercase_ascii p.path)
-             || String.starts_with ~prefix:(e.path ^ "/") p.path
-                && not (List.mem e.path declared))
-        then Fs.fail 711 "different recorded checkout owns this path")
-      !entries;
-    let old = record !entries p.id in
+    if conflict p.path p.id then
+      Fs.fail 711 "different recorded checkout owns this path";
+    let old = Hashtbl.find_opt records p.id in
     (match old with
     | Some entry when entry.path <> p.path || entry.remote <> p.remote ->
         Fs.fail 713
@@ -185,7 +200,7 @@ let execute opts root =
     | _ -> ());
     if p.parent = None && not (Git.ignored root p.path) then
       warn row "missing distribution ignore rule";
-    let children = Checkout.children p.path paths in
+    let children = children_of p.path in
     let dir = path root p.path in
     let download =
       action = Clone || (action = Advance && not (Git.has_commit dir pin.oid))
@@ -228,6 +243,8 @@ let execute opts root =
       selected rows
     |> List.filter_map Fun.id
   in
+  let by_id = Hashtbl.create 32 in
+  List.iter (fun t -> Hashtbl.add by_id t.row.id t) tasks;
   let work stage =
     (* Refuse metadata overflow before touching any working tree. *)
     let candidate =
@@ -258,7 +275,7 @@ let execute opts root =
     (match Scheduler.run ~jobs:opts.jobs jobs with
     | Ok () -> ()
     | Error (id, c, msg) ->
-        let row = List.find (fun row -> row.id = id) rows in
+        let row = (Hashtbl.find by_id id).row in
         fail report row (c, msg));
     let verify check_root t =
       check_root t.row;
@@ -285,10 +302,12 @@ let execute opts root =
       (match t.pin.project.parent with
       | None -> ()
       | Some id ->
-          let parent = List.find (fun parent -> parent.row.id = id) tasks in
+          let parent = Hashtbl.find by_id id in
           let parent_dir = actual parent in
           let s =
-            Inventory.inspect root w (record !entries id) parent.pin.project
+            Inventory.inspect root w
+              (Hashtbl.find_opt records id)
+              parent.pin.project
           in
           (match s with
           | Present o when o.head = parent.pin.oid && not o.busy -> ()
