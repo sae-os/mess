@@ -27,3 +27,10 @@ let () =
       assert (Workspace.discover child = Some (Unix.realpath root));
       Unix.symlink "../.mess" (child ^ "/.mess");
       invalid 450 (fun () -> Workspace.discover child))
+
+let () =
+  let config = Config.bind (Config.create ()) (String.make 64 'b') in
+  assert (Config.decode (Config.encode config) = config);
+  match Workspace.init ~overrides:"bad" None with
+  | exception Fs.Failure (400, _) -> ()
+  | _ -> failwith "overrides without commit"

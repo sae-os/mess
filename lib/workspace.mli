@@ -12,6 +12,7 @@ type report = {
 exception Invalid of string * Diagnostic.t list
 
 val init :
+  ?overrides:string ->
   ?commit:Oid.t ->
   ?reference:string ->
   ?destination:string ->
