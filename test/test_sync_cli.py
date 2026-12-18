@@ -88,7 +88,7 @@ log.write_text("")
 for args in [("-j", "0"), ("--jobs", "65"), ("bogus",), ("child", "child")]:
     sync(*args, code=2)
 before = snapshot()
-assert run("status", "--help") == "Usage: mess status [--check] [--json] [PROJECT ...]\n"
+assert run("status", "--help") == "Usage: mess status [--jobs N | -j N] [--check] [--json] [PROJECT ...]\n"
 for args in [("child","child"),("unknown",),("--check","--check")]:
     run("status", *args, code=2)
 assert run("status","--json","unknown",code=2)["errors"]

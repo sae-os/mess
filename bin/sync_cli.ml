@@ -7,24 +7,18 @@ let usage =
    [PROJECT ...]"
 
 let parse args =
-  let rec loop opts seen = function
+  let jobs, args = Jobs.parse ~code:700 ~default:4 args in
+  let rec loop opts = function
     | [] -> { opts with ids = List.rev opts.ids }
     | "--dry-run" :: rest when not opts.dry_run ->
-        loop { opts with dry_run = true } seen rest
+        loop { opts with dry_run = true } rest
     | "--offline" :: rest when not opts.offline ->
-        loop { opts with offline = true } seen rest
-    | ("--jobs" | "-j") :: n :: rest when not seen -> (
-        match int_of_string_opt n with
-        | Some jobs
-          when jobs >= 1 && jobs <= 64
-               && String.for_all (fun c -> c >= '0' && c <= '9') n ->
-            loop { opts with jobs } true rest
-        | _ -> Fs.fail 700 "expected 1 to 64 jobs")
+        loop { opts with offline = true } rest
     | id :: rest when Validate.valid_id id ->
-        loop { opts with ids = id :: opts.ids } seen rest
+        loop { opts with ids = id :: opts.ids } rest
     | _ -> Fs.fail 700 usage
   in
-  loop { ids = []; jobs = 4; offline = false; dry_run = false } false args
+  loop { ids = []; jobs; offline = false; dry_run = false } args
 
 let action = function
   | Planner.Clone -> "clone"

@@ -1,7 +1,9 @@
 open Mess_core
 open Status
 
-let usage = "Usage: mess status [--check] [--json] [PROJECT ...]"
+let usage =
+  "Usage: mess status [--jobs N | -j N] [--check] [--json] [PROJECT ...]"
+
 let short = function None -> "-" | Some v -> String.sub (Oid.to_string v) 0 7
 
 let detail r =
@@ -108,8 +110,6 @@ let run args =
     let filtered = List.filter (( <> ) "--json") args in
     let duplicate = List.length args > List.length filtered + 1 in
     let args = filtered in
-    let check = List.mem "--check" args in
-    let ids = List.filter (( <> ) "--check") args in
     let fail n msg =
       if json then
         emit
@@ -124,12 +124,19 @@ let run args =
       exit_code n
     in
     try
+      let jobs, args =
+        Jobs.parse ~code:700
+          ~default:(max 1 (min 8 (Domain.recommended_domain_count ())))
+          args
+      in
+      let check = List.mem "--check" args in
+      let ids = List.filter (( <> ) "--check") args in
       if
         duplicate
         || List.length args > List.length ids + 1
         || not (List.for_all Validate.valid_id ids)
       then Fs.fail 700 usage;
-      let r = Status.run ids in
+      let r = Status.run ~jobs ids in
       if json then emit r
       else (
         human r;

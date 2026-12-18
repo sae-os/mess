@@ -14,3 +14,9 @@ with Fixture(sys.argv[1], nested=True) as f:
         f.run(*args)
         assert before == snapshot(f.root), args
     assert b"t" not in f.calls.read_bytes()
+
+    for fmt in [(), ("--json",)]:
+        assert f.run("status", "-j", "1", *fmt) == f.run("status", "--jobs", "8", *fmt)
+    for args in [("-j","0"),("--jobs","65"),("-j","1","--jobs","1"),("-j","+1"),("-j",)]:
+        f.run("status", *args, "--json", code=2)
+    assert snapshot(f.root)==before
