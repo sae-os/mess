@@ -38,3 +38,8 @@ val run : ?jobs:int -> options -> report
 
 val locked :
   string -> Fs.snapshot * Fs.snapshot * Project.workspace * Lockfile.t
+
+val ordered_pins :
+  Project.workspace -> Lockfile.t -> (Project.project * Oid.t) list
+
+val listing : string -> Project.workspace * (Project.project * Oid.t) list
