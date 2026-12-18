@@ -140,7 +140,9 @@ let run ?(jobs = 1) ids =
         then (ws, pins)
         else
           let _, _, base, l =
-            Update.locked (Filename.concat root Config.manifest)
+            try Update.locked (Filename.concat root Config.manifest)
+            with Update.Invalid _ ->
+              Fs.fail 450 "invalid integration baseline"
           in
           let ws, l, _ = Overrides.effective root cfg base l in
           (ws, l.pins)
