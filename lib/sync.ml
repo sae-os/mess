@@ -141,32 +141,11 @@ let execute opts root =
       applying = false;
     }
   in
-  (* An intermediate directory may be a declared parent, never an
-     unrelated Git checkout or a second workspace. Inspect top-down. *)
-  let ancestors relative =
-    let rec walk prefix = function
-      | [] | [ _ ] -> ()
-      | part :: rest -> (
-          let next = if prefix = "" then part else path prefix part in
-          let dir = path root next in
-          match Fs.kind dir with
-          | None -> ()
-          | Some Unix.S_DIR ->
-              if
-                Fs.kind (path dir ".mess") <> None
-                || Fs.kind (path dir ".git") <> None
-                   && not (List.mem next declared)
-              then Fs.fail 711 ("foreign checkout at " ^ next);
-              walk next rest
-          | _ -> Fs.fail 711 ("unsafe ancestor " ^ next))
-    in
-    walk "" (String.split_on_char '/' relative)
-  in
   let distribution () =
     let lookup = Ownership.index (Git.tracked root) in
     if lookup ".mess" <> None then Fs.fail 711 "distribution tracks .mess";
     fun row ->
-      ancestors row.path;
+      Ownership.check_ancestors root declared row.path;
       match lookup row.path with
       | None -> ()
       | Some f -> Fs.fail 711 ("distribution tracks " ^ String.escaped f)

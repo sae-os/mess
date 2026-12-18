@@ -47,3 +47,14 @@ with Fixture(sys.argv[1], count=1) as f:
     assert report["projects"][0]["conditions"] == ["marker-mismatch"]
     f.run("sync", code=3)
     assert snapshot(f.root) == before
+
+# A repository inserted between the distribution and its project is foreign.
+with Fixture(sys.argv[1], 1) as f:
+    f.run("update")
+    f.run("sync")
+    f.git(f.root / "src", "init", "-q")
+    before = snapshot(f.root)
+    f.run("sync", "--dry-run", code=3)
+    report = json.loads(f.run("status", "--check", "--json", code=1))
+    assert report["projects"][0]["conditions"] == ["unsafe-path"]
+    assert snapshot(f.root) == before

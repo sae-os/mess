@@ -81,3 +81,25 @@ let check root (doc : Project.document) =
                 warn 402 "missing project ignore rule"))
     doc.declarations;
   if !errors = [] then Ok (List.rev !warnings) else Error (List.rev !errors)
+
+(* An intermediate directory may be a declared parent, never an
+     unrelated Git checkout or a second workspace. Inspect top-down. *)
+let check_ancestors root declared relative =
+  let path = Filename.concat in
+  let rec walk prefix = function
+    | [] | [ _ ] -> ()
+    | part :: rest -> (
+        let next = if prefix = "" then part else path prefix part in
+        let dir = path root next in
+        match Fs.kind dir with
+        | None -> ()
+        | Some Unix.S_DIR ->
+            if
+              Fs.kind (path dir ".mess") <> None
+              || Fs.kind (path dir ".git") <> None
+                 && not (List.mem next declared)
+            then Fs.fail 711 ("foreign checkout at " ^ next);
+            walk next rest
+        | _ -> Fs.fail 711 ("unsafe ancestor " ^ next))
+  in
+  walk "" (String.split_on_char '/' relative)
