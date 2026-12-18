@@ -17,6 +17,11 @@ let () =
       let dest = Checkout.destination dir e.path in
       Checkout.stage dest "workspace" e;
       assert (Git.has_commit dest (oid "SECOND"));
+      let relation = Relation.compare dest in
+      assert (relation e.installed None = Unknown);
+      assert (relation e.installed (Some e.installed) = Equal);
+      assert (relation e.installed (Some (oid "SECOND")) = Behind 1);
+      assert (relation (oid "SECOND") (Some e.installed) = Ahead 1);
       assert (
         Git.local dest [ "rev-parse"; "--is-shallow-repository" ] = "false\n");
       Checkout.advance dest "workspace" { e with installed = oid "SECOND" };

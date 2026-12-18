@@ -1,8 +1,8 @@
-let select ids pins =
+let choose (project : _ -> Project.project) ids pins =
   let by_id = Hashtbl.create 16
   and selected = Hashtbl.create 16
   and explicit = Hashtbl.create 16 in
-  List.iter (fun (p : Lockfile.pin) -> Hashtbl.add by_id p.project.id p) pins;
+  List.iter (fun p -> Hashtbl.add by_id (project p).id p) pins;
   List.iter
     (fun id ->
       if Hashtbl.mem explicit id then Fs.fail 700 ("duplicate project " ^ id);
@@ -16,13 +16,16 @@ let select ids pins =
         | Some p -> p
         | None -> Fs.fail 700 ("unknown project " ^ id)
       in
-      Option.iter add pin.project.parent;
+      Option.iter add (project pin).parent;
       Hashtbl.add selected id ();
       order := (pin, ids <> [] && not (Hashtbl.mem explicit id)) :: !order)
   in
   List.iter
-    (fun (p : Lockfile.pin) ->
-      if ids = [] || Hashtbl.mem explicit p.project.id then add p.project.id)
+    (fun p ->
+      if ids = [] || Hashtbl.mem explicit (project p).id then add (project p).id)
     pins;
   List.iter add ids;
   List.rev !order
+
+let select ids pins = choose (fun (p : Lockfile.pin) -> p.project) ids pins
+let projects ids ps = choose Fun.id ids ps

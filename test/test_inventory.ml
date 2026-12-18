@@ -18,3 +18,9 @@ let () =
       match check () with
       | exception Fs.Failure (711, _) -> ()
       | _ -> failwith "adopted unmanaged path")
+
+let () =
+  assert (
+    Inventory.changes "RM new\000?? old\000UU file\000?? local\000"
+    = [ "conflict"; "modified"; "staged"; "untracked" ]);
+  assert (Inventory.changes "" = [])

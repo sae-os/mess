@@ -88,6 +88,15 @@ log.write_text("")
 for args in [("-j", "0"), ("--jobs", "65"), ("bogus",), ("child", "child")]:
     sync(*args, code=2)
 before = snapshot()
+assert run("status", "--help") == "Usage: mess status [--check] [--json] [PROJECT ...]\n"
+for args in [("child","child"),("unknown",),("--check","--check")]:
+    run("status", *args, code=2)
+assert run("status","--json","unknown",code=2)["errors"]
+report = run("status","--json")
+assert report["attention"] == 3 and report["lockfile"] == "valid"
+assert report["projects"][0]["conditions"] == ["missing"]
+assert "3 projects, 3 require attention" in run("status")
+assert "parent*" in run("status","--check","child",code=1)
 plan = sync("--dry-run", "child")
 assert [p["id"] for p in plan["projects"]] == ["child", "parent"]
 assert plan["projects"][1]["implicit"]
@@ -112,8 +121,42 @@ assert git("src", "branch", "--show-current") == ""
 assert not Path("util").exists()
 child = Path("src/tools/child")
 original_child = git(child, "rev-parse", "HEAD")
+before = snapshot()
+assert "2 projects, 0 require attention" in run("status","child","--check")
+report=run("status","--json","--check","child")
+assert report["synchronized"] and report["projects"][1]["implicit"]
+assert report["projects"][0]["head"] == original_child
+assert snapshot()==before
+# Exercise the contributor workflow without changing the remote fixture.
+lock_path = Path("manifest.lock")
+saved = lock_path.read_bytes()
+lock_path.write_text("(")
+assert run("status", "--json", code=2)["projects"][0]["head"] == original_child
+lock_path.write_bytes(saved)
+manifest.write_text(src.replace('branch "main"', 'branch "next"', 1))
+stale = run("status", "--json")
+assert stale["lockfile"] == "stale" and stale["projects"][0]["locked"] is None
+manifest.write_text(src)
+git("src", "switch", "-qc", "contributor")
+Path("src/file").write_text("local change")
+commit("src", "local")
+assert run("status", "--json", "parent")["projects"][0]["ahead"] == 1
+lock_path.write_bytes(saved.replace(first.encode(), second.encode()))
+row = run("status", "--json", "parent")["projects"][0]
+assert row["relation"] == "diverged" and row["ahead"] == row["behind"] == 1
+lock_path.write_bytes(saved.replace(first.encode(), b"a"*40))
+assert run("status", "--json", "parent")["projects"][0]["relation"] == "unknown"
+lock_path.write_bytes(saved)
+git("src", "switch", "-q", "--detach", first)
 run("update", "parent")
 git(child, "switch", "-qc", "dev")
+check=subprocess.run([mess,"status","child","--check","--json"],capture_output=True,text=True)
+assert check.returncode==1 and not check.stderr
+r=json.loads(check.stdout)
+assert r["success"] and not r["synchronized"]
+assert r["projects"][0]["conditions"]==["on-branch"]
+assert r["projects"][1]["relation"]=="behind"
+
 (root / "c/file").write_text("other")
 commit("../c", "new")
 run("update", "child")
@@ -209,6 +252,7 @@ prior_child = git(child, "rev-parse", "HEAD")
 without_child = "\n".join(line for line in src.splitlines() if not line.startswith('(project "child"'))
 manifest.write_text(without_child)
 run("update")
+assert any("orphan" in w for w in run("status","--json")["conditions"])
 assert sync()["projects"][0]["action"] == "orphan"
 assert git(child, "rev-parse", "HEAD") == prior_child
 (root / "p/tools/child").mkdir(parents=True)
@@ -248,6 +292,7 @@ os.environ["PATH"] = saved_path
 assert git("util", "rev-parse", "HEAD") == target
 pending = Path(".mess/pending.sexp")
 assert pending.exists()
+assert "pending util" in run("status","--check",code=1)
 pending_bytes = pending.read_bytes()
 run("update", "util", code=3)
 Path("util/local").touch()
@@ -285,6 +330,7 @@ for case in ["cancel", "edit", "destination"]:
         assert len(active) == 2
         sync(code=5)
         sync("--dry-run", code=5)
+        run("status", code=5)
         run("update", code=5)
         if case == "cancel":
             proc.terminate()

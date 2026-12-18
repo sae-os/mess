@@ -36,7 +36,10 @@ let () =
           installed = a;
         }
   in
-  let s = Inventory.{ head = a; branch = None; dirty = false; busy = false } in
+  let s =
+    Inventory.
+      { head = a; branch = None; dirty = false; changes = []; busy = false }
+  in
   let plan v = decide record b (Present v) in
   assert (plan s = Advance);
   assert (decide record a (Present s) = Keep);
@@ -52,3 +55,23 @@ let () =
   match plan { s with head = b } with
   | Protect _ -> ()
   | _ -> failwith "lost drift"
+
+let () =
+  let row =
+    Status.
+      {
+        id = "x";
+        path = "x";
+        implicit = false;
+        head = None;
+        installed = None;
+        locked = None;
+        branch = None;
+        relation = Relation.Unknown;
+        conditions = [ "missing" ];
+      }
+  in
+  assert (not (Status.clean row));
+  assert (
+    not
+      (Status.clean { row with relation = Equal; conditions = [ "modified" ] }))

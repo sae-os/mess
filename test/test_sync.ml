@@ -46,6 +46,8 @@ let () =
         (fun () ->
           Sys.chdir root;
           ignore (Workspace.init None);
+          assert ((Status.run []).lockfile = "missing");
+          assert (Fs.kind ".mess/operation.lock" = None);
           let run dry_run offline =
             Sync.run { ids = []; dry_run; offline; jobs = 2 }
           in
@@ -58,6 +60,7 @@ let () =
           assert ((run false true).errors <> []);
           success (run false false);
           assert (fst (Git.inspect "src/k") = Sys.getenv "FIRST");
+          assert (Status.synchronized (Status.run []));
           let before = Unix.stat ".mess/state.sexp" in
           success (run false true);
           assert ((Unix.stat ".mess/state.sexp").st_ino = before.st_ino);
@@ -70,6 +73,8 @@ let () =
             Pending.{ entry = target; previous = Some e.installed }
           in
           Pending.start root w pending;
+          assert ((Status.run []).warnings <> []);
+          assert (Pending.load root w = Some pending);
           Git.detach "src/k" target.installed;
           success (run false true);
           assert (Pending.load root w = None);
