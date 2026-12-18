@@ -127,6 +127,27 @@ report=run("status","--json","--check","child")
 assert report["synchronized"] and report["projects"][1]["implicit"]
 assert report["projects"][0]["head"] == original_child
 assert snapshot()==before
+# Exercise the contributor workflow without changing the remote fixture.
+lock_path = Path("manifest.lock")
+saved = lock_path.read_bytes()
+lock_path.write_text("(")
+assert run("status", "--json", code=2)["projects"][0]["head"] == original_child
+lock_path.write_bytes(saved)
+manifest.write_text(src.replace('branch "main"', 'branch "next"', 1))
+stale = run("status", "--json")
+assert stale["lockfile"] == "stale" and stale["projects"][0]["locked"] is None
+manifest.write_text(src)
+git("src", "switch", "-qc", "contributor")
+Path("src/file").write_text("local change")
+commit("src", "local")
+assert run("status", "--json", "parent")["projects"][0]["ahead"] == 1
+lock_path.write_bytes(saved.replace(first.encode(), second.encode()))
+row = run("status", "--json", "parent")["projects"][0]
+assert row["relation"] == "diverged" and row["ahead"] == row["behind"] == 1
+lock_path.write_bytes(saved.replace(first.encode(), b"a"*40))
+assert run("status", "--json", "parent")["projects"][0]["relation"] == "unknown"
+lock_path.write_bytes(saved)
+git("src", "switch", "-q", "--detach", first)
 run("update", "parent")
 git(child, "switch", "-qc", "dev")
 check=subprocess.run([mess,"status","child","--check","--json"],capture_output=True,text=True)

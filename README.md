@@ -35,6 +35,12 @@ Use `mess sync kernel libc` for selected projects and their ancestors.
 Start a Git branch before editing a detached checkout. See the
 [sync guide](docs/sync.md) for local changes, offline use and recovery.
 
+## Inspect local work
+
+Run `mess status` to inspect every project offline or `mess status kernel`
+to include the kernel and its required ancestors. For CI, use
+`mess status --check --json`. See the [status guide](docs/status.md).
+
 ## Select source revisions
 
 From an initialized distribution workspace, review changes before publishing.
@@ -69,7 +75,7 @@ Validation checks declarations and relationships. A successful check makes
 no claim about the existence of a remote or revision. Listing preserves
 declaration order, including children declared before parents.
 
-Exit codes are 0 for success, 1 for a stale or missing lock, 2 for input or schema errors, 3 for conflicts,
+Exit codes are 0 for success, 1 for a stale or missing lock or failed status check, 2 for input or schema errors, 3 for conflicts,
 4 for filesystem or Git failures and 5 for a busy writer. JSON mode includes errors on stdout. See the [format guide](docs/manifest.md)
 and [example workspace](examples/manifest.sexp).
 
