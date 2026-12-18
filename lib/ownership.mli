@@ -7,3 +7,4 @@ val check :
   string -> Project.document -> (string list, Diagnostic.t list) result
 
 val index : string list -> string -> string option
+val check_ancestors : string -> string list -> string -> unit

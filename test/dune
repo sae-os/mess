@@ -1,5 +1,6 @@
 (executables
  (names
+  test_fuzz
   test_sync
   test_pending
   test_scheduler
@@ -212,3 +213,68 @@
  (deps test_sync_cli.py)
  (action
   (run python3 test_sync_cli.py %{exe:../bin/main.exe})))
+
+(rule
+ (alias test-integration)
+ (deps workload.py test_preservation.py)
+ (action
+  (run python3 test_preservation.py %{exe:../bin/main.exe})))
+
+(rule
+ (alias test-safety)
+ (deps workload.py test_safety.py)
+ (action
+  (run python3 test_safety.py %{exe:../bin/main.exe})))
+
+(alias
+ (name test-integration)
+ (deps
+  (alias test-safety)))
+
+(rule
+ (alias test-safety)
+ (deps workload.py test_isolation.py)
+ (action
+  (run python3 test_isolation.py %{exe:../bin/main.exe})))
+
+(rule
+ (target fault.so)
+ (deps fault.c)
+ (action
+  (run cc -shared -fPIC -o %{target} %{deps} -ldl)))
+
+(rule
+ (alias test-recovery)
+ (deps workload.py test_recovery.py fault.so)
+ (action
+  (run python3 test_recovery.py %{exe:../bin/main.exe} fault.so)))
+
+(rule
+ (alias test-concurrency)
+ (deps workload.py test_concurrency.py)
+ (action
+  (run python3 test_concurrency.py %{exe:../bin/main.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_fuzz.exe} 42 64)))
+
+(rule
+ (alias test-fuzz)
+ (deps workload.py fuzz_cli.py)
+ (action
+  (progn
+   (run %{exe:test_fuzz.exe} %{env:SEED=42} %{env:ITERATIONS=10000})
+   (run
+    python3
+    fuzz_cli.py
+    %{exe:../bin/main.exe}
+    %{env:SEED=42}
+    %{env:ITERATIONS=10000}))))
+
+(rule
+ (alias test-stress)
+ (deps workload.py test_stress.py)
+ (action
+  (run python3 test_stress.py %{exe:../bin/main.exe})))

@@ -12,9 +12,11 @@ let () =
     ];
   Fs.temporary "." (fun dir ->
       Unix.putenv "HOME" (Unix.realpath dir);
+      Unix.putenv "GIT_CONFIG_GLOBAL" "/dev/null";
+      Unix.putenv "GIT_CONFIG_NOSYSTEM" "1";
       let git args =
-        assert (
-          (Process.run "git" ([ "-C"; dir ] @ args)).status = Unix.WEXITED 0)
+        let r = Process.run "git" ([ "-C"; dir ] @ args) in
+        if r.status <> Unix.WEXITED 0 then failwith r.stderr
       in
       git [ "init"; "-b"; "main" ];
       Fs.write (dir ^ "/a") "x";
@@ -32,6 +34,8 @@ let () =
           "init";
         ];
       git [ "branch"; "other" ];
+      git [ "update-ref"; "refs/tags/main"; "HEAD" ];
+      assert (snd (Git.inspect dir) = Some "main");
       let src = Git.source dir in
       let dest = dir ^ "/clone ; space" in
       Git.clone src ~reference:(Some "other") dest;

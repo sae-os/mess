@@ -70,10 +70,17 @@ let inspect root =
        <> Unix.realpath (root / ".git")
   then Fs.fail 404 "run mess init at the root of an ordinary Git checkout";
   let oid = line (run root "rev-parse" [ "--verify"; "HEAD^{commit}" ]) in
-  let sym = invoke root [ "symbolic-ref"; "-q"; "--short"; "HEAD" ] in
+  let sym = invoke root [ "symbolic-ref"; "-q"; "HEAD" ] in
   let branch =
     if sym.status = Unix.WEXITED 1 then None
-    else Some (line (checked "branch lookup" sym))
+    else
+      let name = line (checked "branch lookup" sym) in
+      let prefix = "refs/heads/" in
+      Some
+        (if String.starts_with ~prefix name then
+           String.sub name (String.length prefix)
+             (String.length name - String.length prefix)
+         else name)
   in
   (oid, branch)
 
