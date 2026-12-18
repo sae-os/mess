@@ -37,3 +37,11 @@ test-concurrency:
 .PHONY: test-fuzz
 test-fuzz:
 	dune build --force @test-fuzz
+
+.PHONY: test-stress
+test-stress:
+	dune build --force @test-stress
+
+.PHONY: test-extended
+test-extended:
+	dune build --force @test-safety @test-recovery @test-concurrency @test-fuzz @test-stress

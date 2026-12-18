@@ -272,3 +272,9 @@
     %{exe:../bin/main.exe}
     %{env:SEED=42}
     %{env:ITERATIONS=10000}))))
+
+(rule
+ (alias test-stress)
+ (deps workload.py test_stress.py)
+ (action
+  (run python3 test_stress.py %{exe:../bin/main.exe})))
