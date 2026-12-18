@@ -212,3 +212,9 @@
  (deps test_sync_cli.py)
  (action
   (run python3 test_sync_cli.py %{exe:../bin/main.exe})))
+
+(rule
+ (alias test-integration)
+ (deps workload.py test_preservation.py)
+ (action
+  (run python3 test_preservation.py %{exe:../bin/main.exe})))
