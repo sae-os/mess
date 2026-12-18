@@ -63,8 +63,8 @@ let usage =
   \       mess sync [--dry-run] [--offline] [--jobs N] [--json] [PROJECT ...]\n\
   \       mess list [--manifest FILE]\n\
   \       mess validate [--manifest FILE] [--locked [--json]]\n\
-  \       mess update [--dry-run] [--json] [--accept-moved-tag ID=OID] \
-   [PROJECT ...]\n\
+  \       mess update [--jobs N | -j N] [--dry-run] [--json] \
+   [--accept-moved-tag ID=OID] [PROJECT ...]\n\
   \       mess init [--ref REF] [REPOSITORY [DIR]]\n\
   \       mess --help | --version"
 

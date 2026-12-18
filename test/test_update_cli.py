@@ -77,6 +77,11 @@ assert cli("validate", "--locked", "--json", offline=True) == {
     "schema": 1, "command": "validate", "workspace": "ÉOS", "locked": True,
     "success": True, "projects": 2, "pins": 2, "errors": []}
 baseline = lock.read_bytes()
+for args in [("--jobs","0"),("-j","65"),("-j","2","--jobs","2")]:
+    cli("update",*args,"--json",code=2)
+assert cli("update","--dry-run","--json","-j","1")==cli("update","--jobs","4","--json","--dry-run")
+assert not cli("update","-j","8","--json")["written"]
+assert lock.read_bytes()==baseline
 git("../a", "commit", "--allow-empty", "-qm", "next")
 next_id = git("../a", "rev-parse", "HEAD")
 assert cli("validate", "--locked", offline=True) == (
@@ -102,6 +107,7 @@ git("../b", "tag", "-f", "v1")
 moved = git("../b", "rev-parse", "HEAD")
 old = lock.read_bytes()
 assert cli("update", "--json", code=3)["projects"][1]["state"] == "blocked"
+assert cli("update", "-j","2","--json",code=3)["projects"][1]["state"]=="blocked"
 cli("update", "--accept-moved-tag", "libc="+initial, code=3)
 assert lock.read_bytes() == old
 cli("update", "libc", "--accept-moved-tag", "libc="+moved)
@@ -199,6 +205,7 @@ if os.geteuid() != 0:
 
 manifest.write_text(source.replace("ssh://test@fixture.invalid/b", "ssh://test@fixture.invalid/c"))
 cli("update", "kernel", code=2)
+cli("update", "-j","2",code=4)
 cli("update", code=4)
 assert lock.read_bytes() == old
 manifest.write_text(source.replace("kernel", "next"))

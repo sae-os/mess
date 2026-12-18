@@ -49,4 +49,40 @@ let with_session parent f =
               actual
         with Fs.Failure (code, msg) -> Fs.fail code (p.id ^ ": " ^ msg)
       in
-      f resolve)
+      let cache = Hashtbl.create 16 in
+      f (fun (p : Project.project) ->
+          let key = (p.remote, p.revision) in
+          match Hashtbl.find_opt cache key with
+          | Some oid -> oid
+          | None ->
+              let oid = resolve p in
+              Hashtbl.add cache key oid;
+              oid))
+
+(* One session per remote. Each session owns its temporary repositories. *)
+let parallel ~jobs parent projects =
+  let groups = Hashtbl.create 32 in
+  List.iter
+    (fun (p : Project.project) -> Hashtbl.add groups p.remote p)
+    projects;
+  let remotes =
+    List.map (fun (p : Project.project) -> p.remote) projects
+    |> List.sort_uniq String.compare
+  in
+  let results = Hashtbl.create 32 in
+  Fs.temporary parent (fun tmp ->
+      Scheduler.map ~jobs
+        (fun remote ->
+          with_session tmp (fun resolve ->
+              Hashtbl.find_all groups remote
+              |> List.rev
+              |> List.map (fun (p : Project.project) ->
+                  ( p.id,
+                    try Ok (resolve p)
+                    with Fs.Failure (c, msg) -> Error (c, msg) ))))
+        remotes
+      |> List.iter (List.iter (fun (id, r) -> Hashtbl.add results id r)));
+  fun (p : Project.project) ->
+    match Hashtbl.find results p.id with
+    | Ok oid -> oid
+    | Error (c, m) -> Fs.fail c m

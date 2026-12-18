@@ -34,7 +34,7 @@ val plan :
   (Project.project -> Oid.t) ->
   Lockfile.t * change list
 
-val run : options -> report
+val run : ?jobs:int -> options -> report
 
 val locked :
   string -> Fs.snapshot * Fs.snapshot * Project.workspace * Lockfile.t
