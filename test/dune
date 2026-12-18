@@ -218,3 +218,14 @@
  (deps workload.py test_preservation.py)
  (action
   (run python3 test_preservation.py %{exe:../bin/main.exe})))
+
+(rule
+ (alias test-safety)
+ (deps workload.py test_safety.py)
+ (action
+  (run python3 test_safety.py %{exe:../bin/main.exe})))
+
+(alias
+ (name test-integration)
+ (deps
+  (alias test-safety)))

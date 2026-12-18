@@ -21,3 +21,7 @@ help:
 
 test-unit test-integration:
 	dune build @$@
+
+.PHONY: test-safety
+test-safety:
+	dune build @test-safety
