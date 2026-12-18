@@ -247,3 +247,9 @@
  (deps workload.py test_recovery.py fault.so)
  (action
   (run python3 test_recovery.py %{exe:../bin/main.exe} fault.so)))
+
+(rule
+ (alias test-concurrency)
+ (deps workload.py test_concurrency.py)
+ (action
+  (run python3 test_concurrency.py %{exe:../bin/main.exe})))

@@ -29,3 +29,7 @@ test-safety:
 .PHONY: test-recovery
 test-recovery:
 	dune build --force @test-recovery
+
+.PHONY: test-concurrency
+test-concurrency:
+	dune build --force @test-concurrency
