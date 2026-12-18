@@ -13,8 +13,15 @@ let perform f =
   | Sys_error s -> Error (760, s)
   | _ -> Error (760, "preparation worker failed")
 
+(* Project-level handlers may collect Sys.Break as an ordinary error.
+   Coordinator cancellation must instead unwind the whole worker. *)
+exception Cancelled
+
 let configure_worker () =
-  Sys.set_signal Sys.sigterm (Sys.Signal_handle (fun _ -> raise Sys.Break));
+  List.iter
+    (fun signal ->
+      Sys.set_signal signal (Sys.Signal_handle (fun _ -> raise Cancelled)))
+    [ Sys.sigterm; Sys.sigint ];
   Unix.putenv "GIT_TERMINAL_PROMPT" "0";
   Unix.putenv "GIT_ASKPASS" "/dev/null";
   Unix.putenv "SSH_ASKPASS" "/dev/null";
@@ -130,6 +137,7 @@ let map ~jobs f items =
       | 0 -> (
           try
             Unix.close r;
+            Hashtbl.iter (fun fd _ -> Unix.close fd) active;
             configure_worker ();
             let index = ref slot in
             while !index < count do

@@ -49,3 +49,43 @@ echo g"""))
     finally:
         os.close(ready)
         os.close(resume)
+
+# Block two real Git invocations. After cancellation neither worker may
+# start the next project, even if an observation handler catches Sys.Break.
+for command in ("status", "sync", "update"):
+    with Fixture(sys.argv[1], 4) as f:
+        f.run("update")
+        f.run("sync")
+        wrapper = f.home / "git"
+        wrapper.write_text(wrapper.read_text().replace("echo g", """
+if [[ "$*" == *" config --null"* || "$*" == *" ls-remote "* ]]; then
+    echo "$PPID $$" >"$HOME/ready"
+    read -r reply <"$HOME/resume"
+fi
+echo g"""))
+        for name in ("ready", "resume"):
+            os.mkfifo(f.home / name)
+        ready = os.open(f.home / "ready", os.O_RDWR | os.O_NONBLOCK)
+        resume = os.open(f.home / "resume", os.O_RDWR)
+        with subprocess.Popen([f.exe, command, "--json", "-j", "2"], cwd=f.root,
+                              env=f.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+            try:
+                ids = []
+                while len(ids) < 4:
+                    assert select.select([ready], [], [], 15)[0], command
+                    ids.extend(os.read(ready, 4096).split())
+                p.terminate()
+                out, err = p.communicate(timeout=10)
+                assert p.returncode == 4, (command, out, err)
+                for pid in ids:
+                    try:
+                        os.kill(int(pid), 0)
+                    except ProcessLookupError:
+                        continue
+                    raise AssertionError(("lingering process", command, pid))
+            finally:
+                os.write(resume, b"go\n"*16)
+                if p.poll() is None:
+                    p.kill()
+                os.close(ready)
+                os.close(resume)
