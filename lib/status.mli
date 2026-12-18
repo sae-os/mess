@@ -19,3 +19,14 @@ val inspect :
   Lockfile.pin list ->
   (Project.project * bool) list ->
   row list
+
+type report = {
+  workspace : string;
+  lockfile : string;
+  rows : row list;
+  warnings : string list;
+  errors : (int * string) list;
+}
+
+val synchronized : report -> bool
+val run : string list -> report

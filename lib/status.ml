@@ -71,3 +71,93 @@ let inspect root w entries pins projects =
           | 715 -> "unreadable-head"
           | _ -> "unsupported-layout"))
     projects
+
+type report = {
+  workspace : string;
+  lockfile : string;
+  rows : row list;
+  warnings : string list;
+  errors : (int * string) list;
+}
+
+let synchronized r =
+  r.lockfile = "valid" && r.warnings = [] && r.errors = []
+  && List.for_all clean r.rows
+
+let lock root (doc : Project.document) =
+  match
+    Fs.contents
+      (Fs.snapshot ~limit:Lockfile.max_bytes
+         (Filename.concat root "manifest.lock"))
+  with
+  | None -> ("missing", [], [])
+  | Some data -> (
+      match Lockfile.decode data with
+      | Error ds ->
+          ( "invalid",
+            [],
+            List.map (fun (d : Diagnostic.t) -> (d.code, d.message)) ds )
+      | Ok l ->
+          let issues = Lockfile.check doc l in
+          ( (if issues = [] then "valid" else "stale"),
+            (if l.lock.workspace = doc.name then l.lock.pins else []),
+            [] ))
+
+let run ids =
+  let root =
+    match Workspace.discover (Sys.getcwd ()) with
+    | Some r -> r
+    | None -> Fs.fail 700 "mess status requires an initialized workspace"
+  in
+  Operation_lock.with_reader root (fun () ->
+      let read name =
+        match
+          Fs.contents
+            (Fs.snapshot ~limit:Lexer.max_bytes (Filename.concat root name))
+        with
+        | Some s -> s
+        | None -> Fs.fail 301 ("missing " ^ name)
+      in
+      let w = Config.uuid (Config.decode (read ".mess/config.sexp")) in
+      let ws, doc =
+        match Manifest.located (read Config.manifest) with
+        | Ok v -> v
+        | Error (d :: _) -> Fs.fail 700 d.message
+        | Error [] -> Fs.fail 700 "invalid manifest"
+      in
+      let selected = Selection.projects ids ws.projects in
+      let lockfile, pins, errors = lock root doc in
+      let _, entries = State.load root w in
+      let declared = Hashtbl.create 16 in
+      List.iter
+        (fun (p : Project.project) -> Hashtbl.add declared p.id ())
+        ws.projects;
+      let orphans =
+        List.filter_map
+          (fun (e : State.entry) ->
+            if Hashtbl.mem declared e.id then None
+            else Some ("orphan: " ^ e.id ^ " (" ^ e.path ^ ")"))
+          entries
+      in
+      let warnings =
+        match Pending.load root w with
+        | None -> orphans
+        | Some p ->
+            Printf.sprintf "pending %s: %s -> %s" p.entry.id
+              (match p.previous with
+              | None -> "clone"
+              | Some v -> Oid.to_string v)
+              (Oid.to_string p.entry.installed)
+            :: orphans
+      in
+      let rows =
+        inspect root w entries pins selected
+        |> List.sort (fun a b -> String.compare a.id b.id)
+      in
+      {
+        workspace = ws.name;
+        lockfile;
+        rows;
+        warnings = List.sort String.compare warnings;
+        errors;
+      })
