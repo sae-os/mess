@@ -55,3 +55,23 @@ let () =
   match plan { s with head = b } with
   | Protect _ -> ()
   | _ -> failwith "lost drift"
+
+let () =
+  let row =
+    Status.
+      {
+        id = "x";
+        path = "x";
+        implicit = false;
+        head = None;
+        installed = None;
+        locked = None;
+        branch = None;
+        relation = Relation.Unknown;
+        conditions = [ "missing" ];
+      }
+  in
+  assert (not (Status.clean row));
+  assert (
+    not
+      (Status.clean { row with relation = Equal; conditions = [ "modified" ] }))
