@@ -43,9 +43,8 @@ make test-extended
 
 Normal CI retains the fast safety and isolation fixtures and 64 deterministic
 property iterations. Extended validation is manual in GitHub Actions.
-Choose correctness, fuzz, stress, benchmarks or all. The project-size input
-selects the benchmark profile, including when all suites are selected.
-The run summary and any measurements are retained for 14 days.
+Choose correctness, fuzz, stress or all. The run summary is retained for
+14 days. Run performance benchmarks locally with `make bench` or `make bench-all`.
 
 Fuzzing defaults to seed 42 and 10,000 iterations. Replay a failure by setting
 the printed seed and running through the failing iteration. The CLI sample

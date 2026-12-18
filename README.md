@@ -113,6 +113,7 @@ Nix. Run `nix build` to produce `result/bin/mess`.
 
 See the [validation guide and audit](docs/audit.md) for recovery, concurrency,
 fuzz and stress testing. The [benchmarks](docs/benchmarks.md) include
-local measurements and reproduction commands. Extended runs are manual.
+local measurements and reproduction commands. Run `make bench` locally.
+GitHub Actions only runs correctness tests and build checks.
 
 Licensed under [AGPL-3.0-only](LICENSE).

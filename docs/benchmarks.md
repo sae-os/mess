@@ -5,7 +5,7 @@ Run inside the Nix shell with `make bench` (10 projects),
 The full matrix is intentionally expensive. Each size uses 18 fresh
 workspaces across two layouts, three preparation limits and three repetitions.
 The 1,000-project profile alone creates 18,000 independent Git clones.
-No timing value gates CI.
+Benchmarks run locally only. GitHub Actions never invokes these targets.
 
 Raw JSON lines and min, median, max summaries are written under
 `_build/benchmarks/`. The benchmark uses two tiny commits from one local

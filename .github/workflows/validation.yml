@@ -5,7 +5,7 @@ on:
       suite:
         description: Suite
         type: choice
-        options: [correctness, fuzz, stress, benchmarks, all]
+        options: [correctness, fuzz, stress, all]
         default: correctness
       seed:
         description: Decimal fuzz seed (0 to 2147483647)
@@ -15,11 +15,6 @@ on:
         description: Fuzz iterations (1 to 1000000)
         type: string
         default: '10000'
-      projects:
-        description: Benchmark size
-        type: choice
-        options: ['10', '100', '1000', all]
-        default: '10'
 
 permissions:
   contents: read
@@ -27,12 +22,11 @@ permissions:
 jobs:
   validation:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 45
     env:
       SUITE: ${{ inputs.suite }}
       SEED: ${{ inputs.seed }}
       ITERATIONS: ${{ inputs.iterations }}
-      PROJECTS: ${{ inputs.projects }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -44,10 +38,9 @@ jobs:
           set -eu
           [[ "$SEED" =~ ^[0-9]{1,10}$ && "$ITERATIONS" =~ ^[0-9]{1,7}$ ]]
           (( 10#$SEED <= 2147483647 && 10#$ITERATIONS >= 1 && 10#$ITERATIONS <= 1000000 ))
-          [[ "$PROJECTS" =~ ^(10|100|1000|all)$ ]]
           mkdir -p reports
           run_suite() {
-            printf 'target=%s seed=%s iterations=%s projects=%s\n' "$*" "$SEED" "$ITERATIONS" "$PROJECTS" >> reports/run.txt
+            printf 'target=%s seed=%s iterations=%s\n' "$*" "$SEED" "$ITERATIONS" >> reports/run.txt
             if nix develop -c make "$@"; then
               echo passed >> reports/run.txt
             else
@@ -60,19 +53,13 @@ jobs:
             fuzz) run_suite test-fuzz ;;
             stress) run_suite test-stress ;;
             all) run_suite check test-extended ;;
-            benchmarks) ;;
             *) exit 2 ;;
           esac
-          if [[ "$SUITE" == benchmarks || "$SUITE" == all ]]; then
-            if [[ "$PROJECTS" == all ]]; then run_suite bench-all; else run_suite bench; fi
-          fi
-      - name: Save measurements and sanitized run summary
+      - name: Save sanitized run summary
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: validation-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            reports/run.txt
-            _build/benchmarks/*.json*
+          path: reports/run.txt
           if-no-files-found: ignore
           retention-days: 14
