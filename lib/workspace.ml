@@ -38,7 +38,7 @@ type report = {
 
 exception Invalid of string * Diagnostic.t list
 
-let prepare root =
+let prepare ?overrides root =
   let revision, branch = Git.inspect root in
   if Fs.kind (root / ".mess") <> None then
     Fs.fail 402 "workspace metadata already exists";
@@ -55,7 +55,28 @@ let prepare root =
   let workspace, doc = require (Manifest.located source) in
   let warnings = require (Ownership.check root doc) in
   Fs.temporary root (fun tmp ->
-      Fs.write (tmp / "config.sexp") (Config.encode (Config.create ()));
+      let config = Config.create () in
+      let config =
+        match overrides with
+        | None -> config
+        | Some raw ->
+            let lock =
+              match
+                Fs.contents
+                  (Fs.snapshot ~limit:Lockfile.max_bytes (root / "manifest.lock"))
+              with
+              | Some data -> (
+                  match Lockfile.decode data with
+                  | Ok l when Lockfile.check doc l = [] -> l.lock
+                  | _ -> Fs.fail 450 "invalid override baseline")
+              | None -> Fs.fail 450 "missing override baseline"
+            in
+            ignore (Overrides.apply raw workspace lock);
+            Fs.write (tmp / "overrides.sexp") raw;
+            Config.bind config
+              (Overrides.fingerprint (Config.uuid config) lock raw)
+      in
+      Fs.write (tmp / "config.sexp") (Config.encode config);
       Git.exclude_metadata root;
       Fs.publish tmp (root / ".mess"));
   { root; revision; branch; workspace; warnings }
@@ -92,8 +113,19 @@ let destination url explicit =
        existing clone";
   (parent, dest)
 
-let init ?reference ?destination:explicit repository =
+let init ?overrides ?commit ?reference ?destination:explicit repository =
+  let overrides =
+    match (overrides, commit) with
+    | None, _ -> None
+    | Some file, Some _ -> (
+        match Fs.contents (Fs.snapshot ~limit:Lockfile.max_bytes file) with
+        | Some raw -> Some raw
+        | None -> Fs.fail 301 "missing overrides file")
+    | _ -> Fs.fail 400 "--overrides requires --commit"
+  in
   let cwd = Sys.getcwd () in
+  if commit <> None && (reference <> None || repository = None) then
+    Fs.fail 400 "expected --commit OID REPOSITORY";
   match repository with
   | None ->
       if String.starts_with ~prefix:".mess-init-" (Filename.basename cwd) then
@@ -115,8 +147,15 @@ let init ?reference ?destination:explicit repository =
       in
       Fs.guard lock (fun () ->
           Fs.temporary parent (fun stage ->
-              Git.clone source ~reference stage;
-              let report = prepare stage in
+              (match commit with
+              | None -> Git.clone source ~reference stage
+              | Some oid ->
+                  Git.clone_full source stage;
+                  Git.ensure_commit ~offline:false stage source oid;
+                  Git.detach stage oid;
+                  if Git.inspect stage <> (Oid.to_string oid, None) then
+                    Fs.fail 503 "wrong distribution commit");
+              let report = prepare ?overrides stage in
               outside parent;
               Fs.publish stage dest;
               { report with root = dest }))

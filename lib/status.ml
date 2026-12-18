@@ -124,15 +124,30 @@ let run ?(jobs = 1) ids =
         | Some s -> s
         | None -> Fs.fail 301 ("missing " ^ name)
       in
-      let w = Config.uuid (Config.decode (read ".mess/config.sexp")) in
+      let cfg = Config.decode (read ".mess/config.sexp") in
+      let w = Config.uuid cfg in
       let ws, doc =
         match Manifest.located (read Config.manifest) with
         | Ok v -> v
         | Error (d :: _) -> Fs.fail 700 d.message
         | Error [] -> Fs.fail 700 "invalid manifest"
       in
-      let selected = Selection.projects ids ws.projects in
       let lockfile, pins, errors = lock root doc in
+      let ws, pins =
+        if
+          Config.binding cfg = None
+          && Fs.kind (Filename.concat root ".mess/overrides.sexp") = None
+        then (ws, pins)
+        else
+          let _, _, base, l =
+            try Update.locked (Filename.concat root Config.manifest)
+            with Update.Invalid _ ->
+              Fs.fail 450 "invalid integration baseline"
+          in
+          let ws, l, _ = Overrides.effective root cfg base l in
+          (ws, l.pins)
+      in
+      let selected = Selection.projects ids ws.projects in
       let _, entries = State.load root w in
       let declared = Hashtbl.create 16 in
       List.iter

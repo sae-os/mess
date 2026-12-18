@@ -37,3 +37,41 @@ let () =
             { lock with pins = [ parent; { child with project = direct } ] }))
   in
   assert (List.length (check direct_lock.doc direct_lock) = 1)
+
+let () =
+  let ws, doc =
+    Result.get_ok (Manifest.located (Fs.read "fixtures/valid/minimal.sexp"))
+  in
+  let pin =
+    {
+      project = List.hd ws.projects;
+      oid = Option.get (Oid.parse (String.make 40 'a'));
+    }
+  in
+  let baseline =
+    { workspace = ws.name; object_format = Sha1; pins = [ pin ] }
+  in
+  let row id url hash =
+    Printf.sprintf "(project %S (remote %S) (commit %S))" id url hash
+  in
+  let ok = row pin.project.id "https://fork/x" (String.make 40 'b') in
+  let apply rows =
+    Overrides.apply ("(overrides (format 1)" ^ rows ^ ")") ws baseline
+  in
+  let effective, lock = apply ok in
+  assert (
+    (List.hd effective.projects).remote = "https://fork/x"
+    && (List.hd lock.pins).oid <> pin.oid);
+  assert (check doc (Result.get_ok (decode (encode baseline))) = []);
+  List.iter
+    (fun s ->
+      match apply s with
+      | exception Fs.Failure (450, _) -> ()
+      | _ -> failwith "accepted invalid override")
+    [
+      ok ^ ok;
+      row "unknown" "https://host/x" (String.make 40 'b');
+      row "a" "file:///tmp" (String.make 40 'a');
+      row "a" "https://host/x" "short";
+      "(path \"new\")";
+    ]

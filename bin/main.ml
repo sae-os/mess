@@ -65,18 +65,34 @@ let usage =
   \       mess validate [--manifest FILE] [--locked [--json]]\n\
   \       mess update [--jobs N | -j N] [--dry-run] [--json] \
    [--accept-moved-tag ID=OID] [PROJECT ...]\n\
-  \       mess init [--ref REF] [REPOSITORY [DIR]]\n\
+  \       mess init [--ref REF | --commit OID [--overrides FILE]] [REPOSITORY \
+   [DIR]]\n\
   \       mess --help | --version"
 
 let init args =
+  let commit, args =
+    match args with
+    | "--commit" :: s :: xs -> (
+        match Oid.parse s with
+        | None -> Fs.fail 400 usage
+        | Some id -> (Some id, xs))
+    | _ -> (None, args)
+  in
+  let overrides, args =
+    match args with
+    | "--overrides" :: f :: xs when commit <> None -> (Some f, xs)
+    | _ -> (None, args)
+  in
   let reference, args =
     match args with "--ref" :: r :: xs -> (Some r, xs) | _ -> (None, args)
   in
   let report =
     match args with
-    | [] when reference = None -> Workspace.init None
-    | [ repo ] -> Workspace.init ?reference (Some repo)
-    | [ repo; dest ] -> Workspace.init ?reference ~destination:dest (Some repo)
+    | [] when reference = None && commit = None -> Workspace.init None
+    | [ repo ] -> Workspace.init ?overrides ?commit ?reference (Some repo)
+    | [ repo; dest ] ->
+        Workspace.init ?overrides ?commit ?reference ~destination:dest
+          (Some repo)
     | _ -> Fs.fail 400 usage
   in
   List.iter prerr_endline report.warnings;

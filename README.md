@@ -124,3 +124,31 @@ local measurements and reproduction commands. Run `make bench` locally.
 GitHub Actions only runs correctness tests and build checks.
 
 Licensed under [AGPL-3.0-only](LICENSE).
+
+### Integration checkouts
+
+Check for both flags in `mess init --help`. For an isolated test of a nested
+project from a fork, supply a file like this (replace the illustrative pin).
+
+```scheme
+(overrides (format 1)
+  (project "child" (remote "ssh://test@host/u")
+    (commit "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")))
+```
+
+```sh
+mess init --commit "$DISTRIBUTION_SHA" --overrides overrides.sexp "$REPO" prepared
+cd prepared
+mess sync
+mess status --check
+mess list --locked --json
+```
+
+Exact initialization requires a full commit and leaves HEAD detached.
+Only fresh exact clones can install overrides. Each existing project ID
+can appear once. Its path and parent remain fixed. Sync and status verify
+the private overrides against the workspace ID and original lock. Listing
+and locked validation still describe the tracked distribution. Updates
+(including dry runs) are disabled with overrides. Create a new workspace
+to change pins. Preserve local work before replacing damaged metadata.
+The offline nested fork fixture lives in test/test_sync_cli.py.
