@@ -229,3 +229,9 @@
  (name test-integration)
  (deps
   (alias test-safety)))
+
+(rule
+ (alias test-safety)
+ (deps workload.py test_isolation.py)
+ (action
+  (run python3 test_isolation.py %{exe:../bin/main.exe})))
