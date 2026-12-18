@@ -1,5 +1,6 @@
 (executables
  (names
+  test_fuzz
   test_sync
   test_pending
   test_scheduler
@@ -253,3 +254,21 @@
  (deps workload.py test_concurrency.py)
  (action
   (run python3 test_concurrency.py %{exe:../bin/main.exe})))
+
+(rule
+ (alias test-unit)
+ (action
+  (run %{exe:test_fuzz.exe} 42 64)))
+
+(rule
+ (alias test-fuzz)
+ (deps workload.py fuzz_cli.py)
+ (action
+  (progn
+   (run %{exe:test_fuzz.exe} %{env:SEED=42} %{env:ITERATIONS=10000})
+   (run
+    python3
+    fuzz_cli.py
+    %{exe:../bin/main.exe}
+    %{env:SEED=42}
+    %{env:ITERATIONS=10000}))))

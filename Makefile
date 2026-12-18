@@ -33,3 +33,7 @@ test-recovery:
 .PHONY: test-concurrency
 test-concurrency:
 	dune build --force @test-concurrency
+
+.PHONY: test-fuzz
+test-fuzz:
+	dune build --force @test-fuzz
