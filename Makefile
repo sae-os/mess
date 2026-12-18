@@ -18,6 +18,8 @@ clean:
 	dune clean
 help:
 	@echo 'build (default) | run ARGS="..." | test | test-unit | test-integration | check | fmt | fmt-check | lint | clean | help'
+	@echo "test-safety | test-recovery | test-concurrency | test-fuzz | test-stress | test-extended"
+	@echo "bench [PROJECTS=10|100|1000] | bench-all"
 
 test-unit test-integration:
 	dune build @$@
@@ -45,3 +47,13 @@ test-stress:
 .PHONY: test-extended
 test-extended:
 	dune build --force @test-safety @test-recovery @test-concurrency @test-fuzz @test-stress
+
+PROJECTS ?= 10
+export PROJECTS
+.PHONY: bench bench-all
+bench: build
+	python3 -B test/bench.py _build/default/bin/main.exe "$$PROJECTS" _build/benchmarks
+bench-all: build
+	@set -e; for n in 10 100 1000; do \
+		python3 -B test/bench.py _build/default/bin/main.exe "$$n" _build/benchmarks; \
+	done
