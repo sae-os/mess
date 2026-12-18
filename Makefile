@@ -61,4 +61,7 @@ bench-all: build
 export BASELINE
 .PHONY: bench-compare bench-quick
 bench-compare bench-quick: build
+	case "$$PROJECTS" in 10|100|1000) ;; *) echo "Expected 10, 100 or 1000"; exit 2;; esac
+	mkdir -p _build/benchmarks
+	_build/default/test/bench_state.exe "$$PROJECTS" > "_build/benchmarks/state-$$PROJECTS.json"
 	python3 -B test/focused.py $(@:bench-%=%) _build/default/bin/main.exe "$$PROJECTS"

@@ -1,5 +1,6 @@
 (executables
  (names
+  bench_state
   test_fuzz
   test_sync
   test_pending
@@ -278,3 +279,9 @@
  (deps workload.py test_stress.py)
  (action
   (run python3 test_stress.py %{exe:../bin/main.exe})))
+
+(rule
+ (alias test-integration)
+ (deps workload.py test_budgets.py)
+ (action
+  (run python3 test_budgets.py %{exe:../bin/main.exe})))
