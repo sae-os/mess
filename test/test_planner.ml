@@ -36,7 +36,10 @@ let () =
           installed = a;
         }
   in
-  let s = Inventory.{ head = a; branch = None; dirty = false; busy = false } in
+  let s =
+    Inventory.
+      { head = a; branch = None; dirty = false; changes = []; busy = false }
+  in
   let plan v = decide record b (Present v) in
   assert (plan s = Advance);
   assert (decide record a (Present s) = Keep);

@@ -2,6 +2,7 @@ type observation = {
   head : Oid.t;
   branch : string option;
   dirty : bool;
+  changes : string list;
   busy : bool;
 }
 
@@ -24,6 +25,27 @@ let verify_layout dir remote =
          (fun path -> Fs.kind (dir ^ "/.git/" ^ path) <> None)
          [ "shallow"; "objects/info/alternates"; "info/sparse-checkout" ]
   then Fs.fail 714 "unsupported sparse, shallow or partial checkout"
+
+let changes raw =
+  let flags = ref [] in
+  let add x = if not (List.mem x !flags) then flags := x :: !flags in
+  let rec loop = function
+    | [] | [ "" ] -> List.sort String.compare !flags
+    | line :: rest when String.length line >= 3 ->
+        let xy = String.sub line 0 2 in
+        (match xy with
+        | "??" -> add "untracked"
+        | "DD" | "AU" | "UD" | "UA" | "DU" | "AA" | "UU" -> add "conflict"
+        | _ ->
+            if line.[0] <> ' ' then add "staged";
+            if line.[1] <> ' ' then add "modified");
+        loop
+          (if String.contains xy 'R' || String.contains xy 'C' then
+             List.drop 1 rest
+           else rest)
+    | _ -> Fs.fail 505 "invalid Git status output"
+  in
+  loop (String.split_on_char '\000' raw)
 
 let observe dir =
   let oid, branch =
@@ -56,19 +78,21 @@ let observe dir =
   if List.exists (fun f -> String.starts_with ~prefix:"H 160000 " f) files then
     Fs.fail 714 "submodules are unsupported";
   let hidden = List.exists (fun f -> f <> "" && f.[0] <> 'H') files in
-  let dirty =
-    hidden
-    || Git.working dir
-         [
-           "status";
-           "--porcelain=v1";
-           "-z";
-           "--untracked-files=all";
-           "--ignore-submodules=none";
-         ]
-       <> ""
+  let changes =
+    Git.working dir
+      [
+        "status";
+        "--porcelain=v1";
+        "-z";
+        "--untracked-files=all";
+        "--ignore-submodules=none";
+      ]
+    |> changes
   in
-  { head; branch; dirty; busy }
+  let changes =
+    if hidden && changes = [] then [ "hidden-index" ] else changes
+  in
+  { head; branch; dirty = changes <> []; busy; changes }
 
 let inspect root workspace record (p : Project.project) =
   let dir = Filename.concat root p.path in
