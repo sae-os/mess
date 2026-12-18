@@ -28,6 +28,7 @@ with tempfile.TemporaryDirectory() as tmp:
     lock.write_bytes(Path("../examples/manifest.lock").read_bytes())
     before = {f: f.read_bytes() for f in root.iterdir()}
     output = run("--json", "--locked")
+    assert output == Path("../examples/list-locked.json").read_text()
     assert output == run("--locked", "--manifest", manifest, "--json")
     assert [p["commit"] for p in json.loads(output)["projects"]] == [c*40 for c in "cba"]
     assert "c"*40 in run("--locked")

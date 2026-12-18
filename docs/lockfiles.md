@@ -156,3 +156,17 @@ available. Validation counts are unavailable on failure.
 | 3 | Moved tag, unsafe path or concurrent input change |
 | 4 | Git, transport or filesystem failure |
 | 5 | Another writer holds the workspace lock |
+
+## Listing projects offline
+
+Run `mess list` for declarations or `mess list --locked` for full pins.
+Both accept `--json` and `--manifest FILE` in any order. Unlocked listing
+ignores the lock. Locked listing validates the pair before emitting any rows.
+Projects retain manifest order, even if pins are ordered differently.
+
+[Schema 1 example](../examples/list-locked.json) shows the locked result.
+Check the process status, command, schema, success and locked fields.
+Each project includes its ID, checkout path, nullable checkout parent,
+remote, selector kind and value, and commit. Unlocked JSON uses null for
+object_format and commit, even with a direct commit selector. On failure
+projects is empty and errors follows the locked validation format and exits.
