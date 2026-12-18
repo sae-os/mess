@@ -84,3 +84,15 @@ let apply raw (ws : workspace) (lock : Lockfile.t) =
   in
   if Hashtbl.length entries <> 0 then Fs.fail 450 "unknown override project";
   ({ ws with projects }, { lock with pins })
+
+let effective root cfg ws lock =
+  let snap =
+    Fs.snapshot ~limit:Lockfile.max_bytes
+      (Filename.concat root ".mess/overrides.sexp")
+  in
+  match (Config.binding cfg, Fs.contents snap) with
+  | None, None -> (ws, lock, snap)
+  | Some hash, Some raw when hash = fingerprint (Config.uuid cfg) lock raw ->
+      let ws, lock = apply raw ws lock in
+      (ws, lock, snap)
+  | _ -> Fs.fail 450 "missing or inconsistent integration metadata or baseline"

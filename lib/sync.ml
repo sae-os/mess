@@ -55,16 +55,18 @@ let fail report row (code, msg) =
 let execute opts root =
   let meta = path root ".mess" in
   let config = Fs.snapshot ~limit:Lexer.max_bytes (path meta "config.sexp") in
-  let w =
+  let cfg =
     match Fs.contents config with
     | None -> Fs.fail 450 "missing workspace metadata"
-    | Some data -> Config.uuid (Config.decode data)
+    | Some data -> Config.decode data
   in
   let ms, ls, ws, lock = Update.locked (path root Config.manifest) in
+  let w = Config.uuid cfg in
+  let ws, lock, os = Overrides.effective root cfg ws lock in
   let selected = Selection.select opts.ids lock.pins in
   Git.available ();
   ignore (Git.inspect root);
-  let inputs = [ config; ms; ls ] in
+  let inputs = [ config; ms; ls; os ] in
   let state, entries = State.load root w in
   let records = Hashtbl.create 32 in
   List.iter (fun (e : State.entry) -> Hashtbl.add records e.id e) entries;

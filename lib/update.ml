@@ -202,6 +202,12 @@ let run ?(jobs = 1) opts =
     | Some root -> root
   in
   Operation_lock.with_writer root (fun () ->
+      if
+        Config.binding
+          (Config.decode (Fs.read (Filename.concat root ".mess/config.sexp")))
+        <> None
+        || Fs.kind (Filename.concat root ".mess/overrides.sexp") <> None
+      then Fs.fail 751 "cannot update an integration workspace";
       if Fs.kind (Filename.concat root ".mess/pending.sexp") <> None then
         Fs.fail 751 "interrupted checkout; run mess sync before updating";
       let ms, ls, ws, doc, old =
