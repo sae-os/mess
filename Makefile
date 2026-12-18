@@ -25,3 +25,7 @@ test-unit test-integration:
 .PHONY: test-safety
 test-safety:
 	dune build @test-safety
+
+.PHONY: test-recovery
+test-recovery:
+	dune build --force @test-recovery
