@@ -77,6 +77,7 @@ src = """(workspace (format 1) (name "Fixture")
 (project "parent" (path "src") (remote "ssh://test@host/p") (branch "main"))
 (project "util" (path "util") (remote "ssh://test@host/u") (branch "main")))
 """
+src = src.replace('(name "Fixture")', '(name "Fixture") (profile "tools" (projects "child"))')
 manifest.write_text(src)
 Path(".gitignore").write_text("/src/\n/util/\n")
 commit(".", "fixture")
@@ -108,8 +109,19 @@ log = root / "log"
 log.write_text("")
 for args in [("-j", "0"), ("--jobs", "65"), ("bogus",), ("child", "child")]:
     sync(*args, code=2)
+for args in [("--profile",), ("--profile","unknown"), ("--profile","tools","util"),
+             ("--profile","tools","--profile","full")]:
+    sync(*args, code=2)
+    run("status", *args, code=2)
+lock_bytes = Path("manifest.lock").read_bytes()
+manifest.write_text(src.replace('(name "Fixture")','(name "Fixture") (default-profile "tools")'))
+assert sync("--dry-run")["selection"] == "partial"
+assert len(run("status", "--json")["projects"]) == 2
+assert len(sync("--dry-run","--profile","full")["projects"]) == 3
+assert len(sync("--dry-run","util")["projects"]) == 1
+manifest.write_text(src)
 before = snapshot()
-assert run("status", "--help") == "Usage: mess status [--jobs N | -j N] [--check] [--json] [PROJECT ...]\n"
+assert run("status", "--help") == "Usage: mess status [--jobs N | -j N] [--check] [--json] [--profile NAME | PROJECT ...]\n"
 for args in [("child","child"),("unknown",),("--check","--check")]:
     run("status", *args, code=2)
 assert run("status","--json","unknown",code=2)["errors"]
@@ -119,6 +131,7 @@ assert report["projects"][0]["conditions"] == ["missing"]
 assert "3 projects, 3 require attention" in run("status")
 assert "parent*" in run("status","--check","child",code=1)
 plan = sync("--dry-run", "child")
+assert sync("--dry-run","--profile","tools") == plan
 assert [p["id"] for p in plan["projects"]] == ["child", "parent"]
 assert plan["projects"][1]["implicit"]
 assert snapshot() == before and not log.read_text()
@@ -134,7 +147,9 @@ assert not Path("src").exists()
 log.write_text("")
 (root / "p/file").write_text("later")
 second = commit("../p", "later")
-sync("child", "--jobs", "2")
+sync("--profile","tools", "--jobs", "2")
+run("status","--profile","tools","--check")
+assert Path("manifest.lock").read_bytes() == lock_bytes
 assert sorted(log.read_text().split()) == ["c", "p"]
 assert git("src", "rev-parse", "HEAD") == first
 assert git("src", "rev-parse", "--is-shallow-repository") == "false"
@@ -271,6 +286,7 @@ run("update", "parent")
 sync("parent")
 prior_child = git(child, "rev-parse", "HEAD")
 without_child = "\n".join(line for line in src.splitlines() if not line.startswith('(project "child"'))
+without_child = without_child.replace('(profile "tools" (projects "child"))', "")
 manifest.write_text(without_child)
 run("update")
 assert any("orphan" in w for w in run("status","--json")["conditions"])

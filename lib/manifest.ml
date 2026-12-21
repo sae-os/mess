@@ -62,6 +62,72 @@ let decode_project node =
       }
   | _ -> reject 102 node.span "expected a project with a quoted identifier"
 
+let declarations nodes =
+  let groups = ref [] and default = ref None in
+  let names = Hashtbl.create 16 in
+  let projects =
+    List.filter_map
+      (fun node ->
+        match node.value with
+        | List
+            [
+              { value = Atom "default-profile"; _ };
+              { value = Quoted name; span };
+            ] ->
+            if Option.is_some !default then
+              reject 108 span "duplicate default-profile";
+            default := Some (name, span);
+            None
+        | List
+            [
+              { value = Atom "profile"; _ };
+              { value = Quoted name; span };
+              { value = List ({ value = Atom "projects"; _ } :: members); _ };
+            ] ->
+            if name = "full" || not (Validate.valid_id name) then
+              reject 108 span "invalid or reserved profile name";
+            if Hashtbl.mem names name then
+              reject 108 span ("duplicate profile " ^ name);
+            if members = [] then reject 108 span "empty profile";
+            Hashtbl.add names name ();
+            groups := (name, members) :: !groups;
+            None
+        | _ -> Some (decode_project node))
+      nodes
+  in
+  let known = Hashtbl.create 16 in
+  List.iter (fun d -> Hashtbl.replace known d.project.id ()) projects;
+  let groups =
+    List.rev_map
+      (fun (name, members) ->
+        let seen = Hashtbl.create 16 in
+        let ids =
+          List.map
+            (fun item ->
+              match item.value with
+              | Quoted id ->
+                  if not (Hashtbl.mem known id) then
+                    reject 108 item.span ("unknown profile project " ^ id);
+                  if Hashtbl.mem seen id then
+                    reject 108 item.span ("duplicate profile project " ^ id);
+                  Hashtbl.add seen id ();
+                  id
+              | _ -> reject 108 item.span "expected quoted project ID")
+            members
+        in
+        (name, ids))
+      !groups
+  in
+  let default =
+    match !default with
+    | None -> "full"
+    | Some (name, span) ->
+        if name <> "full" && not (List.mem_assoc name groups) then
+          reject 108 span ("unknown default profile " ^ name);
+        name
+  in
+  ({ groups; default }, projects)
+
 let decode tree =
   try
     match tree.value with
@@ -80,9 +146,10 @@ let decode tree =
         :: projects) ->
         if version.value <> Atom "1" then
           reject 101 version.span "expected format 1";
-        if projects = [] then
+        let profiles, declarations = declarations projects in
+        if declarations = [] then
           reject 107 tree.span "workspace requires at least one project";
-        Ok { name; name_span; declarations = List.map decode_project projects }
+        Ok { name; name_span; profiles; declarations }
     | _ -> reject 100 tree.span "expected workspace with format and name"
   with Decode d -> Error d
 

@@ -14,6 +14,7 @@ type row = {
 }
 
 type report = {
+  requested : string list;
   workspace : string;
   rows : row list;
   mutable errors : (int * string) list;
@@ -52,7 +53,7 @@ let fail report row (code, msg) =
   report.errors <-
     (code, row.id ^ " (" ^ row.path ^ "): " ^ msg) :: report.errors
 
-let execute opts root =
+let execute profile opts root =
   let meta = path root ".mess" in
   let config = Fs.snapshot ~limit:Lexer.max_bytes (path meta "config.sexp") in
   let cfg =
@@ -63,7 +64,8 @@ let execute opts root =
   let ms, ls, ws, lock = Update.locked (path root Config.manifest) in
   let w = Config.uuid cfg in
   let ws, lock, os = Overrides.effective root cfg ws lock in
-  let selected = Selection.select opts.ids lock.pins in
+  let requested = Selection.resolve ws.profiles profile opts.ids in
+  let selected = Selection.select requested lock.pins in
   Git.available ();
   ignore (Git.inspect root);
   let inputs = [ config; ms; ls; os ] in
@@ -160,6 +162,7 @@ let execute opts root =
   in
   let report =
     {
+      requested;
       workspace = ws.name;
       rows = rows @ orphaned;
       errors = [];
@@ -387,7 +390,7 @@ let execute opts root =
   report.errors <- List.rev report.errors;
   report
 
-let run opts =
+let run ?profile opts =
   let root =
     match Workspace.discover (Sys.getcwd ()) with
     | None -> Fs.fail 700 "mess sync requires an initialized workspace"
@@ -397,4 +400,4 @@ let run opts =
     if opts.dry_run then Operation_lock.with_reader
     else Operation_lock.with_writer
   in
-  guard root (fun () -> execute opts root)
+  guard root (fun () -> execute profile opts root)

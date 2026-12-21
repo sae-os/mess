@@ -15,6 +15,18 @@ let () =
   bad 106 (wrap "(project \"x\")");
   bad 103 (wrap "(project \"x\" (path \"a\") (path \"b\"))");
   bad 105 (wrap "(project \"x\" (path a))");
+  let project = {|(project "a" (path "a") (remote "x") (branch "main"))|} in
+  List.iter
+    (fun profile -> bad 108 (wrap (project ^ profile)))
+    [
+      {|(profile "full" (projects "a"))|};
+      {|(profile "x" (projects))|};
+      {|(profile "x" (projects "missing"))|};
+      {|(profile "x" (projects "a" "a"))|};
+      {|(profile "x" (projects "a")) (profile "x" (projects "a"))|};
+      {|(default-profile "unknown")|};
+      {|(default-profile "full") (default-profile "full")|};
+    ];
   let doc =
     Result.get_ok
       (decode

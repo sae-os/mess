@@ -12,10 +12,11 @@ type row = {
 }
 
 type report = {
+  requested : string list;
   workspace : string;
   rows : row list;
   mutable errors : (int * string) list;
   mutable applying : bool;
 }
 
-val run : options -> report
+val run : ?profile:string -> options -> report

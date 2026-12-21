@@ -30,4 +30,4 @@ type report = {
 }
 
 val synchronized : report -> bool
-val run : ?jobs:int -> string list -> report
+val run : ?profile:string -> ?jobs:int -> string list -> report

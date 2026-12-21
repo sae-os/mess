@@ -109,7 +109,7 @@ let lock root (doc : Project.document) =
             (if l.lock.workspace = doc.name then l.lock.pins else []),
             [] ))
 
-let run ?(jobs = 1) ids =
+let run ?profile ?(jobs = 1) ids =
   let root =
     match Workspace.discover (Sys.getcwd ()) with
     | Some r -> r
@@ -147,6 +147,7 @@ let run ?(jobs = 1) ids =
           let ws, l, _ = Overrides.effective root cfg base l in
           (ws, l.pins)
       in
+      let ids = Selection.resolve ws.profiles profile ids in
       let selected = Selection.projects ids ws.projects in
       let _, entries = State.load root w in
       let declared = Hashtbl.create 16 in

@@ -4,7 +4,7 @@ open Json
 
 let usage =
   "Usage: mess sync [--dry-run] [--offline] [--jobs N | -j N] [--json] \
-   [PROJECT ...]"
+   [--profile NAME | PROJECT ...]"
 
 let parse args =
   let jobs, args = Jobs.parse ~code:700 ~default:4 args in
@@ -154,8 +154,10 @@ let run argv =
     else (
       if List.length argv - List.length args > 1 then
         Fs.fail 700 "duplicate --json";
+      let profile, args = Profile.extract args in
       opts := parse args;
-      let report = Sync.run !opts in
+      let report = Sync.run ?profile !opts in
+      opts := { !opts with ids = report.requested };
       output ~rows:report.rows ~workspace:(String report.workspace)
         ~applying:report.applying report.errors)
   with
