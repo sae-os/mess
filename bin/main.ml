@@ -61,8 +61,8 @@ let run command file =
 let usage =
   "Usage: mess status [--jobs N | -j N] [--check] [--json] [--profile NAME | \
    PROJECT ...]\n\
-  \       mess sync [--dry-run] [--offline] [--jobs N] [--json] [--profile \
-   NAME | PROJECT ...]\n\
+  \       mess sync [--dry-run] [--offline] [--jobs N] [-v | -q] [--json] \
+   [--profile NAME | PROJECT ...]\n\
   \       mess list [--manifest FILE] [--locked] [--json]\n\
   \       mess validate [--manifest FILE] [--locked [--json]]\n\
   \       mess update [--jobs N | -j N] [--dry-run] [--json] \

@@ -53,7 +53,15 @@ let fail report row (code, msg) =
   report.errors <-
     (code, row.id ^ " (" ^ row.path ^ "): " ^ msg) :: report.errors
 
-let execute profile opts root =
+type event =
+  | Reading
+  | Selected of string * int * int
+  | Phase of string * int
+  | Starting of string * string
+  | Finished of string
+
+let execute progress profile opts root =
+  progress Reading;
   let meta = path root ".mess" in
   let config = Fs.snapshot ~limit:Lexer.max_bytes (path meta "config.sexp") in
   let cfg =
@@ -66,6 +74,11 @@ let execute profile opts root =
   let ws, lock, os = Overrides.effective root cfg ws lock in
   let requested = Selection.resolve ws.profiles profile opts.ids in
   let selected = Selection.select requested lock.pins in
+  let selection =
+    if opts.ids <> [] then "explicit projects"
+    else Option.value profile ~default:ws.profiles.default
+  in
+  progress (Selected (selection, List.length selected, opts.jobs));
   Git.available ();
   ignore (Git.inspect root);
   let inputs = [ config; ms; ls; os ] in
@@ -245,8 +258,10 @@ let execute profile opts root =
   in
   (* Forked workers return their own copies of rows. Apply the observations
      to the coordinator's rows so report and task mutations stay linked. *)
+  progress (Phase ("Inspecting", List.length rows));
   let observations =
     Scheduler.map ~jobs:opts.jobs
+      ~finished:(fun (_, row) -> progress (Finished row.id))
       (fun (item, row) ->
         let result = capture (fun () -> plan item row) in
         (row, result))
@@ -297,7 +312,17 @@ let execute profile opts root =
           if t.download then Some (t.row.id, fun () -> prepare t) else None)
         tasks
     in
-    (match Scheduler.run ~jobs:opts.jobs jobs with
+    if jobs <> [] then progress (Phase ("Downloading", List.length jobs));
+    let started id =
+      let t = Hashtbl.find by_id id in
+      progress
+        (Starting ((if t.row.action = Clone then "Cloning" else "Fetching"), id))
+    in
+    (match
+       Scheduler.run ~started
+         ~finished:(fun id -> progress (Finished id))
+         ~jobs:opts.jobs jobs
+     with
     | Ok () -> ()
     | Error (id, c, msg) ->
         let row = (Hashtbl.find by_id id).row in
@@ -317,8 +342,11 @@ let execute profile opts root =
       let check = distribution () in
       (* Target ignore validation for advances uses temporary storage.
          Keep those checks in the coordinator. *)
+      progress (Phase ("Verifying", List.length tasks));
       let results =
         Scheduler.map ~jobs:opts.jobs
+          ~finished:(fun t ->
+            if t.row.action <> Advance then progress (Finished t.row.id))
           (fun t ->
             if t.row.action = Advance then None
             else Some (capture (fun () -> verify check t)))
@@ -329,12 +357,19 @@ let execute profile opts root =
           match
             match result with
             | Some r -> r
-            | None -> capture (fun () -> verify check t)
+            | None ->
+                let r = capture (fun () -> verify check t) in
+                progress (Finished t.row.id);
+                r
           with
           | Ok () -> ()
           | Error err -> fail report t.row err)
         tasks results);
+    let pending = List.filter (fun t -> t.row.result = "pending") tasks in
+    if report.errors = [] && pending <> [] then
+      progress (Phase ("Applying", List.length pending));
     let apply t =
+      progress (Starting ("Applying", t.row.id));
       check_inputs ();
       verify (distribution ()) t;
       (match t.pin.project.parent with
@@ -366,7 +401,8 @@ let execute profile opts root =
         ~simulate:false;
       save t.next;
       Pending.clear root w pending;
-      t.row.result <- "completed"
+      t.row.result <- "completed";
+      progress (Finished t.row.id)
     in
     List.iter
       (fun t ->
@@ -390,7 +426,7 @@ let execute profile opts root =
   report.errors <- List.rev report.errors;
   report
 
-let run ?profile opts =
+let run ?(progress = ignore) ?profile opts =
   let root =
     match Workspace.discover (Sys.getcwd ()) with
     | None -> Fs.fail 700 "mess sync requires an initialized workspace"
@@ -400,4 +436,4 @@ let run ?profile opts =
     if opts.dry_run then Operation_lock.with_reader
     else Operation_lock.with_writer
   in
-  guard root (fun () -> execute profile opts root)
+  guard root (fun () -> execute progress profile opts root)

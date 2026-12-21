@@ -1,5 +1,6 @@
 """Local SSH transport fixture for the complete sync lifecycle."""
 import json
+import select
 import os
 from pathlib import Path
 import subprocess
@@ -147,7 +148,27 @@ assert not Path("src").exists()
 log.write_text("")
 (root / "p/file").write_text("later")
 second = commit("../p", "later")
-sync("--profile","tools", "--jobs", "2")
+# A paused transport must not delay progress until the final report.
+pause = root / "pause"
+pause.touch()
+proc = subprocess.Popen([mess, "sync", "--profile", "tools", "-j", "2", "-v"],
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+try:
+    progress = b""
+    while progress.count(b"Cloning ") < 2:
+        assert select.select([proc.stderr], [], [], 10)[0], progress
+        chunk = os.read(proc.stderr.fileno(), 4096)
+        assert chunk, progress
+        progress += chunk
+    assert proc.poll() is None and b"Inspecting" in progress
+    assert b"Cloning parent" in progress and b"Cloning child" in progress
+finally:
+    pause.unlink()
+    stdout, stderr = proc.communicate(timeout=30)
+    for marker in root.glob("*.running"):
+        marker.unlink()
+assert proc.returncode == 0 and b"2 cloned" in stdout
+assert b"Verifying" in stderr and b"Applying" in stderr
 run("status","--profile","tools","--check")
 assert Path("manifest.lock").read_bytes() == lock_bytes
 assert sorted(log.read_text().split()) == ["c", "p"]
@@ -211,6 +232,28 @@ sync()
 assert git(child, "rev-parse", "HEAD") != original_child
 log.write_text("")
 before = snapshot()
+def captured(*args, code=0):
+    result = subprocess.run([mess, "sync", *args], capture_output=True,
+                            text=True, timeout=30)
+    assert result.returncode == code, result
+    return result
+
+
+plain = captured()
+assert "Inspecting 3 projects" in plain.stderr and "\x1b" not in plain.stderr
+for flag in ("-v", "--verbose"):
+    verbose = captured(flag, "-j", "1")
+    assert verbose.stdout == plain.stdout
+    assert "s] Inspecting child" in verbose.stderr and "3/3 done" in verbose.stderr
+for flag in ("-q", "--quiet"):
+    quiet = captured(flag)
+    assert quiet.stdout == "All 3 projects are already synchronized.\n"
+    assert not quiet.stderr
+assert "error[E700]" in captured("-q", "missing", code=2).stderr
+captured("-v", "--quiet", code=2)
+for flag in ("-v", "-q"):
+    machine = captured("--json", flag)
+    assert not machine.stderr and json.loads(machine.stdout) == sync()
 assert run("sync").endswith("All 3 projects are already synchronized.\n")
 sync("--offline")
 assert before == snapshot() and not log.read_text()

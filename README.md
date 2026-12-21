@@ -31,6 +31,7 @@ mess sync --dry-run
 mess sync
 ```
 
+Sync shows live progress. Use `-v` for timed logs or `-q` for a summary.
 Use `mess sync kernel libc` for selected projects and their ancestors.
 Use `mess sync --profile NAME` for a [named selection](docs/manifest.md#checkout-profiles).
 Without a selection, sync and status use the manifest default or all projects.
