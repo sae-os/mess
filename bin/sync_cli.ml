@@ -3,8 +3,8 @@ open Sync
 open Json
 
 let usage =
-  "Usage: mess sync [--dry-run] [--offline] [--jobs N | -j N] [--json] \
-   [--profile NAME | PROJECT ...]"
+  "Usage: mess sync [--dry-run] [--offline] [--jobs N | -j N] [--json] [-v | \
+   --verbose | -q | --quiet] [--profile NAME | PROJECT ...]"
 
 let parse args =
   let jobs, args = Jobs.parse ~code:700 ~default:4 args in
@@ -55,6 +55,7 @@ let status = function
 let run argv =
   let json = List.mem "--json" argv in
   let args = List.filter (( <> ) "--json") argv in
+  let quiet = ref false in
   let opts =
     ref
       {
@@ -93,29 +94,30 @@ let run argv =
                        errors) );
               ]))
     else (
-      (match workspace with
-      | String name ->
-          Printf.printf "%s %s\n"
-            (if o.dry_run then "Synchronization plan for" else "Synchronizing")
-            name
-      | _ -> ());
-      if o.ids <> [] then
-        Printf.printf "Selected projects: %d\nRequired ancestors: %d\n"
-          (List.length o.ids)
-          (List.length (List.filter (fun r -> r.implicit) rows));
-      List.iter
-        (fun r ->
-          Printf.printf "  %s%s  %s -> %s  %s  %s\n" r.id
-            (if r.implicit then " (ancestor)" else "")
-            (short r.current) (short r.target) (action r.action) r.result;
-          if r.result <> "blocked" && r.result <> "failed" then
-            List.iter
-              (fun msg ->
-                if msg = "requires download and target verification" then (
-                  if o.dry_run then Printf.printf "    %s\n" msg)
-                else Printf.eprintf "warning[W700]: %s: %s\n" r.id msg)
-              r.conditions)
-        rows;
+      if not !quiet then (
+        (match workspace with
+        | String name ->
+            Printf.printf "%s %s\n"
+              (if o.dry_run then "Synchronization plan for" else "Synchronizing")
+              name
+        | _ -> ());
+        if o.ids <> [] then
+          Printf.printf "Selected projects: %d\nRequired ancestors: %d\n"
+            (List.length o.ids)
+            (List.length (List.filter (fun r -> r.implicit) rows));
+        List.iter
+          (fun r ->
+            Printf.printf "  %s%s  %s -> %s  %s  %s\n" r.id
+              (if r.implicit then " (ancestor)" else "")
+              (short r.current) (short r.target) (action r.action) r.result;
+            if r.result <> "blocked" && r.result <> "failed" then
+              List.iter
+                (fun msg ->
+                  if msg = "requires download and target verification" then (
+                    if o.dry_run then Printf.printf "    %s\n" msg)
+                  else Printf.eprintf "warning[W700]: %s: %s\n" r.id msg)
+                r.conditions)
+          rows);
       List.iter
         (fun (code, msg) -> Printf.eprintf "error[E%03d]: %s\n" code msg)
         errors;
@@ -155,8 +157,13 @@ let run argv =
       if List.length argv - List.length args > 1 then
         Fs.fail 700 "duplicate --json";
       let profile, args = Profile.extract args in
+      let mode, args = Progress.extract args in
+      quiet := mode = Progress.Quiet;
       opts := parse args;
-      let report = Sync.run ?profile !opts in
+      let report =
+        Progress.run ~json mode (fun progress ->
+            Sync.run ~progress ?profile !opts)
+      in
       opts := { !opts with ids = report.requested };
       output ~rows:report.rows ~workspace:(String report.workspace)
         ~applying:report.applying report.errors)

@@ -29,19 +29,23 @@ let configure_worker () =
   | None, None -> Unix.putenv "GIT_SSH_COMMAND" "ssh -oBatchMode=yes"
   | _ -> ()
 
-let run ~jobs tasks =
+let run ?(started = ignore) ?(finished = ignore) ~jobs tasks =
   if jobs < 1 || jobs > 64 then Fs.fail 700 "expected 1 to 64 jobs";
   let rec serial = function
     | [] -> Ok ()
     | (id, f) :: rest -> (
+        started id;
         match perform f with
-        | Ok () -> serial rest
+        | Ok () ->
+            finished id;
+            serial rest
         | Error (code, msg) -> Error (id, code, msg))
   in
   if jobs = 1 then serial tasks
   else
     let children = Hashtbl.create jobs in
     let spawn (id, f) =
+      started id;
       let r, w = Unix.pipe ~cloexec:true () in
       match Unix.fork () with
       | 0 -> (
@@ -91,7 +95,9 @@ let run ~jobs tasks =
               ~finally:(fun () -> close_in_noerr ic)
               (fun () -> In_channel.input_all ic)
           in
-          if status = Unix.WEXITED 0 then schedule tasks
+          if status = Unix.WEXITED 0 then (
+            finished id;
+            schedule tasks)
           else
             let code, text =
               match String.index_opt msg ':' with
@@ -106,12 +112,18 @@ let run ~jobs tasks =
 
 (* Only private, close-on-exec pipes from our own forked workers carry
    marshalled values. No bytes from Git or workspace files are decoded here. *)
-let map ~jobs f items =
+let map ?(finished = ignore) ~jobs f items =
   if jobs < 1 || jobs > 64 then Fs.fail 700 "expected 1 to 64 jobs";
   let input = Array.of_list items in
   let count = Array.length input in
   let workers = min jobs count in
-  if jobs = 1 || count = 0 then List.map f items
+  if jobs = 1 || count = 0 then
+    List.map
+      (fun item ->
+        let result = f item in
+        finished item;
+        result)
+      items
   else
     let max_bytes = 16 * 1024 * 1024 in
     let output = Array.make count None in
@@ -195,6 +207,7 @@ let map ~jobs f items =
               if !index >= count then failed ();
               output.(!index) <-
                 Some (Marshal.from_string (Buffer.sub buf offset size) 0);
+              finished input.(!index);
               index := !index + workers;
               decode (offset + size))
             else offset)

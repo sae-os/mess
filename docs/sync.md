@@ -65,6 +65,20 @@ continuing. Update is blocked while recovery is pending. If state disagrees,
 preserve the metadata and local work for inspection. Never clear a pending
 record just to bypass a conflict.
 
+## Progress and logging
+
+Interactive sync shows one progress bar on stderr. The counter resets for
+each phase and counts projects processed in that phase. A large clone
+can take time without moving the counter. The final report on stdout lists
+the outcome for each project.
+
+- `mess sync -v` or `--verbose` logs elapsed seconds and project activity.
+- `mess sync -q` or `--quiet` prints the final summary or errors only.
+- Redirected stderr, `CI` and `TERM=dumb` use plain lines without cursor controls.
+- `--json` suppresses progress even when combined with `-v` or `-q`.
+
+Choose at most one verbosity flag. Dry runs report inspection and skip downloads.
+
 ## Automation
 
 `mess sync --dry-run --json` emits one JSON object on stdout. Schema 1

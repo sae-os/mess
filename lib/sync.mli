@@ -19,4 +19,11 @@ type report = {
   mutable applying : bool;
 }
 
-val run : ?profile:string -> options -> report
+type event =
+  | Reading
+  | Selected of string * int * int
+  | Phase of string * int
+  | Starting of string * string
+  | Finished of string
+
+val run : ?progress:(event -> unit) -> ?profile:string -> options -> report
