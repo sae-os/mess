@@ -8,7 +8,14 @@ type project = {
   parent : string option;
 }
 
-type workspace = { format : int; name : string; projects : project list }
+type profiles = { groups : (string * string list) list; default : string }
+
+type workspace = {
+  profiles : profiles;
+  format : int;
+  name : string;
+  projects : project list;
+}
 
 type declaration = {
   project : project;
@@ -20,6 +27,7 @@ type declaration = {
 }
 
 type document = {
+  profiles : profiles;
   name : string;
   name_span : Span.t;
   declarations : declaration list;

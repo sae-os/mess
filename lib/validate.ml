@@ -178,6 +178,7 @@ let workspace (doc : document) =
       Ok
         {
           format = 1;
+          profiles = doc.profiles;
           name = doc.name;
           projects = List.map (fun d -> d.project) doc.declarations;
         }

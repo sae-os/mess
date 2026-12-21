@@ -2,7 +2,8 @@ open Mess_core
 open Status
 
 let usage =
-  "Usage: mess status [--jobs N | -j N] [--check] [--json] [PROJECT ...]"
+  "Usage: mess status [--jobs N | -j N] [--check] [--json] [--profile NAME | \
+   PROJECT ...]"
 
 let short = function None -> "-" | Some v -> String.sub (Oid.to_string v) 0 7
 
@@ -129,6 +130,7 @@ let run args =
           ~default:(max 1 (min 8 (Domain.recommended_domain_count ())))
           args
       in
+      let profile, args = Profile.extract args in
       let check = List.mem "--check" args in
       let ids = List.filter (( <> ) "--check") args in
       if
@@ -136,7 +138,7 @@ let run args =
         || List.length args > List.length ids + 1
         || not (List.for_all Validate.valid_id ids)
       then Fs.fail 700 usage;
-      let r = Status.run ~jobs ids in
+      let r = Status.run ?profile ~jobs ids in
       if json then emit r
       else (
         human r;

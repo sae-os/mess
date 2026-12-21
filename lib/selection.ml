@@ -29,3 +29,15 @@ let choose (project : _ -> Project.project) ids pins =
 
 let select ids pins = choose (fun (p : Lockfile.pin) -> p.project) ids pins
 let projects ids ps = choose Fun.id ids ps
+
+let resolve (profiles : Project.profiles) profile ids =
+  match (profile, ids) with
+  | Some _, _ :: _ -> Fs.fail 700 "cannot combine --profile and project IDs"
+  | None, _ :: _ -> ids
+  | _, [] -> (
+      let name = Option.value profile ~default:profiles.default in
+      if name = "full" then []
+      else
+        match List.assoc_opt name profiles.groups with
+        | Some members -> members
+        | None -> Fs.fail 700 ("unknown profile " ^ name))

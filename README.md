@@ -32,12 +32,14 @@ mess sync
 ```
 
 Use `mess sync kernel libc` for selected projects and their ancestors.
+Use `mess sync --profile NAME` for a [named selection](docs/manifest.md#checkout-profiles).
+Without a selection, sync and status use the manifest default or all projects.
 Start a Git branch before editing a detached checkout. See the
 [sync guide](docs/sync.md) for local changes, offline use and recovery.
 
 ## Inspect local work
 
-Run `mess status` to inspect every project offline or `mess status kernel`
+Use `mess status --profile full` to inspect every project offline or `mess status kernel`
 to include the kernel and its required ancestors. For CI, use
 `mess status --check --json`. See the [status guide](docs/status.md).
 

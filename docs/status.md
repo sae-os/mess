@@ -8,6 +8,9 @@ mess status kernel libc -j 4
 mess status --check --json
 ```
 
+Use the same `--profile NAME` as sync to check a partial checkout.
+Without IDs or a profile, status uses the manifest default or all projects.
+
 Selection includes required parents, marked with an asterisk. Rows are sorted
 by ID. The report compares each checkout with both the last installed commit
 and the local lock. It never fetches, writes state or resumes a pending sync.

@@ -18,10 +18,35 @@ There is no evaluation, interpolation, inclusion or command execution.
     (tag "v1.0")))
 ```
 
+## Checkout profiles
+
+Add these declarations after the workspace name to select the example's tools:
+
+```scheme
+(default-profile "full")
+(profile "development" (projects "tools"))
+```
+
+A workspace needs at least one project. Profile names follow project ID rules
+and must be unique. Each profile lists one or more distinct project IDs, which
+may be declared later. The built-in `full` selects every project and cannot be
+redefined. At most one default may be set. It must name a declared profile or
+`full`, which is also the fallback when no default is set.
+
+Use `mess sync --profile development` and `mess status --profile development`.
+Both commands include required checkout parents. Explicit project IDs override
+the default and cannot be combined with a profile flag. Selection lasts for
+one command. Switching profiles leaves other checkouts in place.
+Profiles do not infer build dependencies or change lockfile contents.
+Listing, validation and updates still operate on the full manifest unless
+given their own explicit project selection.
+
 ## Grammar
 
 ```ebnf
-document  = "(" "workspace" format name project+ ")" ;
+document  = "(" "workspace" format name (project | profile | default)+ ")" ;
+profile   = "(" "profile" string "(" "projects" string+ ")" ")" ;
+default   = "(" "default-profile" string ")" ;
 format    = "(" "format" "1" ")" ;
 name      = "(" "name" string ")" ;
 project   = "(" "project" string field+ ")" ;

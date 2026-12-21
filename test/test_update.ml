@@ -15,7 +15,15 @@ let () =
       }
   in
   let t = { p with id = "libc"; path = "libc"; revision = Tag "v1" } in
-  let ws = Project.{ name = "OS"; format = 1; projects = [ t; p ] } in
+  let ws =
+    Project.
+      {
+        name = "OS";
+        format = 1;
+        profiles = { groups = []; default = "full" };
+        projects = [ t; p ];
+      }
+  in
   let opts = { ids = []; accept = []; dry_run = false } in
   let lock, _ = plan opts ws None (fun _ -> a) in
   let partial = { opts with ids = [ "kernel" ] } in

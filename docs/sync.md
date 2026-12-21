@@ -15,7 +15,8 @@ with `mess update` and review the diff separately.
 
 ## Selection and downloads
 
-Without IDs, sync selects every declaration. For example, if the kernel
+Use `--profile NAME` for a [named selection](manifest.md#checkout-profiles).
+Without IDs or a profile, sync uses the manifest default or all projects. For example, if the kernel
 owns `src` and libc owns `src/libc`, `mess sync libc` also selects the kernel.
 Selecting only the kernel leaves libc at its current revision. The parent
 must leave the child path free and ignore it in the target revision.
